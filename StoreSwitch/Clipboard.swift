@@ -14,7 +14,17 @@ struct ClipItem: Codable, Identifiable, Equatable {
 final class ClipboardStore: ObservableObject {
     @Published private(set) var items: [ClipItem] = []
     private let key = "halo.clipboard.v1"
-    private var lastChangeCount = -1
+    private let changeCountKey = "halo.clipboard.lastChangeCount.v1"
+
+    var lastSyncedChangeCount: Int {
+        get {
+            guard Self.sharedDefaults.object(forKey: changeCountKey) != nil else { return -1 }
+            return Self.sharedDefaults.integer(forKey: changeCountKey)
+        }
+        set {
+            Self.sharedDefaults.set(newValue, forKey: changeCountKey)
+        }
+    }
     /// 与键盘扩展共享（App Group）；无权限时退回标准存储
     /// 运行时读签名描述文件里的 App Group，签名工具改了组名也能对上
     static var appGroupID: String? {
@@ -53,12 +63,20 @@ final class ClipboardStore: ObservableObject {
     init() { load() }
 
     /// 同步系统剪贴板：有新内容就入历史（去重、置顶不被挤掉）
-    func syncFromPasteboard() {
+    func syncFromPasteboard(force: Bool = false) {
+        load()
         let board = UIPasteboard.general
-        guard board.changeCount != lastChangeCount else { return }
+        guard force || board.changeCount != lastSyncedChangeCount else { return }
+        guard board.hasStrings else {
+            lastSyncedChangeCount = board.changeCount
+            return
+        }
         guard let text = board.string?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !text.isEmpty else { return }
-        lastChangeCount = board.changeCount
+              !text.isEmpty else {
+            lastSyncedChangeCount = board.changeCount
+            return
+        }
+        lastSyncedChangeCount = board.changeCount
         if let index = items.firstIndex(where: { $0.text == text }) {
             var item = items.remove(at: index)
             item.date = Date()
@@ -72,7 +90,7 @@ final class ClipboardStore: ObservableObject {
 
     func copy(_ item: ClipItem) {
         UIPasteboard.general.string = item.text
-        lastChangeCount = UIPasteboard.general.changeCount
+        lastSyncedChangeCount = UIPasteboard.general.changeCount
     }
 
     func togglePin(_ item: ClipItem) {
