@@ -39,6 +39,13 @@ private struct KeyboardView: View {
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 14))
                 Button {
+                    capture()
+                } label: {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.system(size: 22))
+                }
+                .accessibilityLabel("收录当前剪贴板")
+                Button {
                     controller?.advanceToNextInputMode()
                 } label: {
                     Image(systemName: "globe")
@@ -56,7 +63,7 @@ private struct KeyboardView: View {
 
             if filtered.isEmpty {
                 Spacer()
-                Text("还没有记录\n在 Halo 里打开剪贴板页收录一次")
+                Text("还没有记录\n复制后点上方 + 收录，或打开 Halo 自动收录")
                     .font(.system(size: 14))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -95,6 +102,23 @@ private struct KeyboardView: View {
             }
         }
         .onAppear { load() }
+    }
+
+    private func capture() {
+        guard let text = UIPasteboard.general.string?
+            .trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return }
+        load()
+        if let index = items.firstIndex(where: { $0.text == text }) {
+            var item = items.remove(at: index)
+            item.date = Date()
+            items.insert(item, at: 0)
+        } else {
+            items.insert(ClipItem(text: text), at: 0)
+        }
+        let defaults = UserDefaults(suiteName: "group.com.storeswitch.app") ?? .standard
+        if let data = try? JSONEncoder().encode(items) {
+            defaults.set(data, forKey: "halo.clipboard.v1")
+        }
     }
 
     private func load() {
