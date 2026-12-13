@@ -7,6 +7,7 @@ struct ClipboardView: View {
     @State private var copiedID: UUID?
     @State private var rowsAppeared = false
     @Environment(\.scenePhase) private var scenePhase
+    @State private var scrolled = false
 
     private var filtered: [ClipItem] {
         guard !query.isEmpty else { return store.items }
@@ -16,6 +17,7 @@ struct ClipboardView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
+                VStack(spacing: 0) {
                 PageHeader(eyebrow: "Halo / Clipboard", title: "剪贴板") {
                     if !store.items.isEmpty {
                         Button { store.clearUnpinned() } label: {
@@ -33,6 +35,8 @@ struct ClipboardView: View {
                 HaloSearchField(placeholder: "搜索剪贴板历史", text: $query)
                     .padding(.horizontal, OrbitSpace.lg)
                     .padding(.bottom, OrbitSpace.md)
+                }
+                .glassHeader(scrolled: scrolled)
                 content
             }
             .background { OrbitBackground() }
@@ -81,25 +85,30 @@ struct ClipboardView: View {
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
+            .contentMargins(.bottom, 96, for: .scrollContent)
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 24 } action: { _, v in
+                scrolled = v
+            }
+            .animation(OrbitMotion.slide, value: filtered.map(\.id))
         }
     }
 
     private func row(_ item: ClipItem) -> some View {
         Button {
             store.copy(item)
-            copiedID = item.id
+            withAnimation(OrbitMotion.morph) { copiedID = item.id }
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
                 if copiedID == item.id { copiedID = nil }
             }
         } label: {
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .top, spacing: OrbitSpace.md) {
+                VStack(alignment: .leading, spacing: OrbitSpace.xs) {
                     Text(item.text)
                         .font(.system(size: 15))
                         .foregroundStyle(OrbitColor.text)
                         .lineLimit(3)
                         .multilineTextAlignment(.leading)
-                    HStack(spacing: 8) {
+                    HStack(spacing: OrbitSpace.sm) {
                         if item.pinned {
                             StatusPill(text: "已置顶", systemImage: "pin.fill")
                         }
@@ -112,11 +121,13 @@ struct ClipboardView: View {
                             .foregroundStyle(OrbitColor.dim)
                     }
                 }
-                Spacer(minLength: 8)
+                Spacer(minLength: OrbitSpace.sm)
                 Image(systemName: copiedID == item.id ? "checkmark.circle.fill" : "doc.on.doc")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(copiedID == item.id ? OrbitColor.success : OrbitColor.dim)
-                    .animation(OrbitMotion.press, value: copiedID)
+                    .scaleEffect(copiedID == item.id ? 1.25 : 1)
+                    .contentTransition(.symbolEffect(.replace))
+                    .animation(OrbitMotion.morph, value: copiedID)
             }
             .contentShape(Rectangle())
         }

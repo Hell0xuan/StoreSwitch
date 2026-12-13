@@ -13,6 +13,7 @@ struct StoreView: View {
     @State private var searchedTerm = ""
     @State private var rowsAppeared = false
     @State private var showingLogin = false
+    @State private var scrolled = false
 
     // 逛：榜单与货架
     @State private var chartKind: ChartKind = .free
@@ -29,14 +30,17 @@ struct StoreView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                PageHeader(eyebrow: "Halo / Workstation", title: "商店")
-                accountStrip
-                searchBar
+                VStack(spacing: 0) {
+                    PageHeader(eyebrow: "Halo / Workstation", title: "商店")
+                    accountStrip
+                    searchBar
+                }
+                .glassHeader(scrolled: scrolled)
                 content
             }
             .background { OrbitBackground() }
             .toolbar(.hidden, for: .navigationBar)
-            .sheet(isPresented: $showingLogin) { LoginView() }
+            .sheet(isPresented: $showingLogin) { LoginView().haloSheet() }
             .overlay {
                 if searching {
                     VStack(spacing: 12) {
@@ -140,6 +144,14 @@ struct StoreView: View {
         }
         .listStyle(.plain)
         .orbitListStyle()
+        .contentMargins(.bottom, 96, for: .scrollContent)
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            geometry.contentOffset.y > 24
+        } action: { _, newValue in
+            scrolled = newValue
+        }
+        .animation(OrbitMotion.slide, value: chartKind)
+        .animation(OrbitMotion.slide, value: genre)
         .refreshable { await loadBrowseIfNeeded(force: true) }
     }
 
@@ -149,15 +161,14 @@ struct StoreView: View {
     private var browseSections: some View {
         if chartLoading && chartItems.isEmpty {
             Section {
-                VStack(spacing: 12) {
-                    ProgressView().tint(OrbitColor.primary)
-                    Text("正在加载\(manager.currentAccount?.regionDisplayName ?? "")热门榜…")
-                        .font(.system(size: 13))
-                        .foregroundStyle(OrbitColor.muted)
+                ForEach(0..<6, id: \.self) { _ in
+                    SkeletonRow()
+                        .glassCard(padding: 0)
+                        .orbitRow()
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, OrbitSpace.xl)
-                .orbitRow()
+            } header: {
+                SectionHeader(index: "01",
+                              title: "正在加载\(manager.currentAccount?.regionDisplayName ?? "")热门榜")
             }
         } else if let chartError, chartItems.isEmpty {
             Section {
@@ -191,7 +202,10 @@ struct StoreView: View {
                         }
                         .padding(.horizontal, 2)
                         .padding(.vertical, 4)
+                        .scrollTargetLayout()
                     }
+                    .scrollTargetBehavior(.viewAligned)
+                    .horizontalEdgeFade()
                     .orbitRow()
                 } header: {
                     SectionHeader(index: "01",
@@ -242,7 +256,10 @@ struct StoreView: View {
                         }
                         .padding(.horizontal, 2)
                         .padding(.vertical, 4)
+                        .scrollTargetLayout()
                     }
+                    .scrollTargetBehavior(.viewAligned)
+                    .horizontalEdgeFade()
                     .orbitRow()
                 } header: {
                     SectionHeader(index: "03", title: "\(shelfGenre.label)货架",
@@ -264,7 +281,7 @@ struct StoreView: View {
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(selected ? Color.white : OrbitColor.primary)
                             .padding(.horizontal, 16)
-                            .frame(height: 36)
+                            .frame(height: 40)
                             .background(Capsule().fill(
                                 selected ? OrbitColor.primary : OrbitColor.primarySoft))
                             .overlay {
@@ -276,6 +293,7 @@ struct StoreView: View {
             }
             .padding(.vertical, 2)
         }
+        .horizontalEdgeFade()
     }
 
     private func featuredCard(_ app: ChartApp, rank: Int) -> some View {
@@ -311,7 +329,7 @@ struct StoreView: View {
                 .buttonStyle(OrbitButtonStyle(prominent: true))
         }
         .padding(OrbitSpace.lg)
-        .frame(width: 220, alignment: .leading)
+        .frame(width: 216, alignment: .leading)
         .background {
             RoundedRectangle(cornerRadius: OrbitRadius.hero, style: .continuous)
                 .fill(OrbitColor.surface1)
@@ -342,7 +360,7 @@ struct StoreView: View {
                 RoundedRectangle(cornerRadius: 13, style: .continuous)
                     .strokeBorder(OrbitColor.line2, lineWidth: 1)
             }
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: OrbitSpace.xs) {
                 Text(app.name)
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(OrbitColor.text)
@@ -359,7 +377,7 @@ struct StoreView: View {
     }
 
     private func shelfCard(_ app: ChartApp) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: OrbitSpace.sm) {
             AsyncImage(url: URL(string: app.iconURL)) { image in
                 image.resizable().scaledToFill()
             } placeholder: {
@@ -381,6 +399,7 @@ struct StoreView: View {
                 .buttonStyle(OrbitButtonStyle())
         }
         .padding(OrbitSpace.md)
+        .frame(width: 128, alignment: .leading)
         .background {
             RoundedRectangle(cornerRadius: OrbitRadius.card, style: .continuous)
                 .fill(OrbitColor.surface1)
@@ -403,7 +422,7 @@ struct StoreView: View {
             }
             .frame(width: 48, height: 48)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: OrbitSpace.xs) {
                 Text(item.name)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(OrbitColor.text)
@@ -496,7 +515,7 @@ struct StoreView: View {
                             .font(.system(size: 12, weight: .semibold))
                     }
                     .foregroundStyle(OrbitColor.primary)
-                    .frame(width: 104, height: 124)
+                    .frame(width: 104, height: 132)
                     .background(RoundedRectangle(cornerRadius: OrbitRadius.card, style: .continuous)
                         .fill(OrbitColor.surface1))
                     .overlay {
@@ -510,13 +529,16 @@ struct StoreView: View {
             }
             .padding(.horizontal, OrbitSpace.lg)
             .padding(.vertical, 2)
+            .scrollTargetLayout()
         }
+        .scrollTargetBehavior(.viewAligned)
+        .horizontalEdgeFade()
         .padding(.bottom, OrbitSpace.md)
     }
 
     private func accountCard(_ account: Account) -> some View {
         let isCurrent = manager.currentAccount?.email == account.email
-        return VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: OrbitSpace.sm) {
             HStack(spacing: OrbitSpace.sm) {
                 Text(account.countryCode)
                     .font(.system(size: 12, weight: .bold))
@@ -525,7 +547,7 @@ struct StoreView: View {
                     .frame(width: 40, height: 40)
                     .background(Circle().fill(
                         isCurrent ? OrbitColor.primary : OrbitColor.primarySoft))
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text("\(account.regionDisplayName)商店")
                         .font(OrbitType.headline)
                         .foregroundStyle(OrbitColor.text)
@@ -553,7 +575,7 @@ struct StoreView: View {
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(Color.white)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 36)
+                        .frame(height: 40)
                         .background(Capsule().fill(OrbitColor.primary))
                 }
                 .buttonStyle(OrbitCardButtonStyle())
@@ -566,7 +588,7 @@ struct StoreView: View {
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(OrbitColor.primary)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 36)
+                        .frame(height: 40)
                         .background(Capsule().fill(OrbitColor.surface1))
                         .overlay { Capsule().strokeBorder(OrbitColor.line2, lineWidth: 1) }
                 }
@@ -574,8 +596,8 @@ struct StoreView: View {
                 .disabled(isCurrent)
             }
         }
-        .padding(14)
-        .frame(width: 256, height: 124, alignment: .leading)
+        .padding(OrbitSpace.lg)
+        .frame(width: 248, height: 132, alignment: .leading)
         .modifier(AccountCardSurface(isCurrent: isCurrent))
         .contentShape(Rectangle())
         .onTapGesture {
@@ -655,7 +677,7 @@ struct SoftwareRow: View {
                 RoundedRectangle(cornerRadius: 13, style: .continuous)
                     .strokeBorder(OrbitColor.line2, lineWidth: 1)
             }
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: OrbitSpace.xs) {
                 Text(software.name)
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(OrbitColor.text)

@@ -19,10 +19,10 @@ struct SubscriptionsView: View {
             .background { OrbitBackground() }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showingAdd) {
-                SubscriptionEditView(store: store, subscription: nil)
+                SubscriptionEditView(store: store, subscription: nil).haloSheet()
             }
             .sheet(item: $editing) { subscription in
-                SubscriptionEditView(store: store, subscription: subscription)
+                SubscriptionEditView(store: store, subscription: subscription).haloSheet()
             }
             .onAppear {
                 store.requestPermissionAndSchedule()
@@ -53,8 +53,8 @@ struct SubscriptionsView: View {
                 .foregroundStyle(OrbitColor.muted)
         }
         .glassCard()
-        .padding(.horizontal, 16)
-        .padding(.bottom, 10)
+        .padding(.horizontal, OrbitSpace.lg)
+        .padding(.bottom, OrbitSpace.md)
     }
 
     @ViewBuilder
@@ -82,11 +82,13 @@ struct SubscriptionsView: View {
                     Text("续费前 3 天 09:00 本地提醒（每项可开关）。数据只存在本机。")
                         .font(.system(size: 12))
                         .foregroundStyle(OrbitColor.dim)
-                        .padding(.top, 8)
+                        .padding(.top, OrbitSpace.sm)
                 }
             }
             .listStyle(.plain)
             .orbitListStyle()
+            .contentMargins(.bottom, 96, for: .scrollContent)
+            .animation(OrbitMotion.slide, value: store.sorted.map(\.id))
         }
     }
 
@@ -96,7 +98,7 @@ struct SubscriptionsView: View {
         return Button {
             editing = subscription
         } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: OrbitSpace.md) {
                 // 周期环：距续费越近环越满，≤3 天才上强调色
                 ZStack {
                     Circle().stroke(OrbitColor.line2, lineWidth: 3.5)
@@ -112,7 +114,7 @@ struct SubscriptionsView: View {
                 }
                 .frame(width: 42, height: 42)
 
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: OrbitSpace.xs) {
                     Text(subscription.name)
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(OrbitColor.text)
@@ -129,7 +131,7 @@ struct SubscriptionsView: View {
                     }
                 }
                 Spacer(minLength: 8)
-                VStack(alignment: .trailing, spacing: 3) {
+                VStack(alignment: .trailing, spacing: OrbitSpace.xs) {
                     Text(subscription.amountText)
                         .font(.system(size: 17, weight: .bold))
                         .monospacedDigit()
