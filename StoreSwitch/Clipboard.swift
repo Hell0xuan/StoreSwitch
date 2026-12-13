@@ -26,9 +26,9 @@ final class ClipboardStore: ObservableObject {
     func syncFromPasteboard() {
         let board = UIPasteboard.general
         guard board.changeCount != lastChangeCount else { return }
-        lastChangeCount = board.changeCount
         guard let text = board.string?.trimmingCharacters(in: .whitespacesAndNewlines),
               !text.isEmpty else { return }
+        lastChangeCount = board.changeCount
         if let index = items.firstIndex(where: { $0.text == text }) {
             var item = items.remove(at: index)
             item.date = Date()
@@ -76,6 +76,8 @@ final class ClipboardStore: ObservableObject {
         items = pinned + Array(rest)
         sort()
     }
+
+    func reload() { load() }
 
     private func load() {
         guard let data = Self.sharedDefaults.data(forKey: key),
