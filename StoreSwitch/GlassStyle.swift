@@ -31,28 +31,12 @@ struct OrbitBackground: View {
     var body: some View {
         ZStack {
             OrbitColor.background
-            // 微弱白色光晕，让玻璃透得出来
+            // 极淡顶部光，让玻璃导航层透得出来，不干扰内容
             Circle()
-                .fill(Color(white:0.82).opacity(0.55))
-                .frame(width: 380, height: 380)
-                .blur(radius: 115)
-                .offset(x: 150, y: -290)
-            Circle()
-                .fill(Color(white:0.88).opacity(0.6))
-                .frame(width: 310, height: 310)
-                .blur(radius: 115)
-                .offset(x: -165, y: 290)
-            // 轨道线
-            Ellipse()
-                .stroke(Color(white:0.75).opacity(0.35), lineWidth: 1)
-                .frame(width: 580, height: 215)
-                .rotationEffect(.degrees(-24))
-                .offset(y: -200)
-            Ellipse()
-                .stroke(Color(white:0.80).opacity(0.3), lineWidth: 1)
-                .frame(width: 660, height: 245)
-                .rotationEffect(.degrees(18))
-                .offset(y: 270)
+                .fill(Color.white.opacity(0.7))
+                .frame(width: 320, height: 320)
+                .blur(radius: 110)
+                .offset(y: -300)
         }
         .ignoresSafeArea()
     }
@@ -65,35 +49,31 @@ struct MicroLabel: View {
 
     var body: some View {
         Text(text.uppercased())
-            .font(.system(size: 11, weight: .semibold))
-            .tracking(2.2)
+            .font(.system(size: 10, weight: .semibold))
+            .tracking(1.2)
             .foregroundStyle(color)
     }
 }
 
-/// Clay 版式页头：微标签 + 38pt 大标题（字距收紧）+ 可选尾部控件，留白奢侈
+/// 紧凑顶栏：20pt 标题 + 右侧动作，工具型 App 版式
 struct PageHeader<Trailing: View>: View {
     let eyebrow: String
     let title: String
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 12) {
-            VStack(alignment: .leading, spacing: 6) {
-                MicroLabel(text: eyebrow)
-                Text(title)
-                    .font(.system(size: 38, weight: .bold))
-                    .tracking(-1.1)
-                    .foregroundStyle(OrbitColor.highlight)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
+        HStack(alignment: .center, spacing: 12) {
+            Text(title)
+                .font(.system(size: 20, weight: .bold))
+                .tracking(-0.4)
+                .foregroundStyle(OrbitColor.highlight)
+                .lineLimit(1)
             Spacer(minLength: 8)
             trailing()
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 18)
-        .padding(.bottom, 14)
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 10)
     }
 }
 
@@ -106,7 +86,7 @@ extension PageHeader where Trailing == EmptyView {
 /// Clay 主视觉：液态玻璃光环——厚环体左上高光、右下渐暗，留缺口+卫星点，
 /// 一形三义：轨道 / 订阅周期 / 玻璃光晕。与 App 图标同一语言，纯 SwiftUI 绘制。
 struct OrbitHero: View {
-    var size: CGFloat = 190
+    var size: CGFloat = 72
     @State private var appeared = false
 
     private var ringGradient: AngularGradient {
@@ -165,7 +145,7 @@ struct OrbitHero: View {
     }
 }
 
-/// 作品页式空状态：主视觉 + 一句话主张 + 可选行动按钮
+/// 简洁空状态：小光环 + 一句话 + 可选按钮，靠上排布不占满屏
 struct OrbitEmptyState<Action: View>: View {
     let eyebrow: String
     let headline: String
@@ -174,28 +154,25 @@ struct OrbitEmptyState<Action: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Spacer(minLength: 24)
             OrbitHero()
-            MicroLabel(text: eyebrow)
-                .padding(.top, 26)
             Text(headline)
-                .font(.system(size: 27, weight: .bold))
-                .tracking(-0.7)
+                .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(OrbitColor.highlight)
                 .multilineTextAlignment(.center)
-                .padding(.top, 10)
+                .padding(.top, 14)
             Text(message)
-                .font(.system(size: 14))
+                .font(.system(size: 13))
                 .foregroundStyle(OrbitColor.muted)
                 .multilineTextAlignment(.center)
-                .lineSpacing(4)
-                .padding(.top, 10)
-                .padding(.horizontal, 36)
+                .lineSpacing(3)
+                .padding(.top, 6)
+                .padding(.horizontal, 32)
             action()
-                .padding(.top, 26)
-            Spacer(minLength: 32)
+                .padding(.top, 16)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity)
+        .padding(.top, 36)
+        .padding(.bottom, 24)
     }
 }
 
@@ -277,27 +254,26 @@ struct OrbitCardButtonStyle: ButtonStyle {
 }
 
 extension View {
-    /// 液态玻璃卡：glassEffect + 1px 高光渐变描边（#D9D9D9 系）+ 深柔影
-    func glassCard(cornerRadius: CGFloat = 18, padding: CGFloat = 16) -> some View {
+    /// 紧凑实色卡：白底 + 1px 发丝描边 + 轻阴影（玻璃只给导航层）
+    func glassCard(cornerRadius: CGFloat = 14, padding: CGFloat = 12) -> some View {
         self
             .padding(padding)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: cornerRadius))
+            .background {
+                RoundedRectangle(cornerRadius: cornerRadius)
+                    .fill(OrbitColor.surface1)
+            }
             .overlay {
                 RoundedRectangle(cornerRadius: cornerRadius)
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [Color.white.opacity(0.9), OrbitColor.line2.opacity(0.7)],
-                            startPoint: .topLeading, endPoint: .bottomTrailing),
-                        lineWidth: 1)
+                    .strokeBorder(OrbitColor.line, lineWidth: 1)
             }
-            .shadow(color: .black.opacity(0.10), radius: 14, y: 6)
+            .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
     }
 
     /// 错峰入场：index 越大延迟越多（上限封顶），spring 上浮淡入
     func staggerIn(index: Int, appeared: Bool) -> some View {
         self
             .opacity(appeared ? 1 : 0)
-            .offset(y: appeared ? 0 : 18)
+            .offset(y: appeared ? 0 : 10)
             .animation(OrbitMotion.enter.delay(Double(min(index, 10)) * 0.045),
                        value: appeared)
     }
@@ -312,6 +288,6 @@ extension View {
         self
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: 6, leading: 20, bottom: 6, trailing: 20))
+            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
     }
 }

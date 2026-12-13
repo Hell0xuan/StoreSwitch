@@ -6,16 +6,20 @@ import SwiftUI
 @main
 struct StoreSwitchApp: App {
     @StateObject private var manager = StoreManager()
+    @State private var selectedTab = 0
 
     var body: some Scene {
         WindowGroup {
-            TabView {
+            TabView(selection: $selectedTab) {
                 StoreView()
                     .tabItem { Label("商店", systemImage: "bag") }
-                AccountsView()
-                    .tabItem { Label("账号", systemImage: "person.crop.circle") }
-                DownloadsView()
-                    .tabItem { Label("下载", systemImage: "arrow.down.circle") }
+                    .tag(0)
+                ClipboardView()
+                    .tabItem { Label("剪贴板", systemImage: "doc.on.clipboard") }
+                    .tag(1)
+                SubscriptionsView()
+                    .tabItem { Label("订阅", systemImage: "calendar.badge.clock") }
+                    .tag(2)
             }
             .tint(OrbitColor.highlight)
             .environmentObject(manager)
