@@ -102,15 +102,5 @@ private struct KeyboardView: View {
         if let data = defaults.data(forKey: "halo.clipboard.v1"),
            let decoded = try? JSONDecoder().decode([ClipItem].self, from: data) {
             items = decoded
-        }
-        // 顺手把当前剪贴板也收进来
-        if let text = UIPasteboard.general.string?
-            .trimmingCharacters(in: .whitespacesAndNewlines),
-           !text.isEmpty, !items.contains(where: { $0.text == text }) {
-            items.insert(ClipItem(text: text), at: 0)
-            if let data = try? JSONEncoder().encode(items) {
-                defaults.set(data, forKey: "halo.clipboard.v1")
-            }
-        }
-    }
+        }    }
 }
