@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 剪贴板历史（小功能）：搜索、置顶、点按复制。浅色液态玻璃，与主界面同语言。
 struct ClipboardView: View {
-    @StateObject private var store = ClipboardStore()
+    @EnvironmentObject private var store: ClipboardStore
     @State private var query = ""
     @State private var copiedID: UUID?
     @State private var rowsAppeared = false
@@ -19,6 +19,15 @@ struct ClipboardView: View {
             VStack(spacing: 0) {
                 VStack(spacing: 0) {
                 PageHeader(eyebrow: "Halo / Clipboard", title: "剪贴板") {
+                    Button { store.syncFromPasteboard() } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 40, height: 40)
+                            .background(Circle().fill(OrbitColor.primary))
+                    }
+                    .buttonStyle(OrbitCardButtonStyle())
+                    .accessibilityLabel("收录当前剪贴板")
                     if !store.items.isEmpty {
                         Button { store.clearUnpinned() } label: {
                             Image(systemName: "trash")
@@ -42,13 +51,13 @@ struct ClipboardView: View {
             .background { OrbitBackground() }
             .toolbar(.hidden, for: .navigationBar)
             .onAppear {
-                store.syncFromPasteboard()
+                store.reload(); store.syncFromPasteboard()
                 DispatchQueue.main.async {
                     withAnimation(OrbitMotion.enter) { rowsAppeared = true }
                 }
             }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { store.syncFromPasteboard() }
+                if phase == .active { store.reload(); store.syncFromPasteboard() }
             }
         }
     }
@@ -60,7 +69,7 @@ struct ClipboardView: View {
                 eyebrow: "Clipboard / Halo",
                 headline: query.isEmpty ? "还没有记录" : "没搜到",
                 message: query.isEmpty
-                    ? "复制一段文字，再打开这里，就会自动收进来。点任意一条即可复制回去。"
+                    ? "复制一段文字，再打开这里自动收录，或点右上 + 手动收录。若没反应，去设置 → Halo → 从其他 App 粘贴选允许。"
                     : "换个关键词试试。")
         } else {
             List {
