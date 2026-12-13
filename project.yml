@@ -32,6 +32,8 @@ targets:
         product: ApplePackage
       - target: ClipboardKeyboard
         embed: true
+      - target: HaloWidgets
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.storeswitch.app
@@ -42,6 +44,11 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait"
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSCameraUsageDescription: "用于前后双摄同时预览与录制视频"
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "用于在前后双摄录像时采集声音"
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "用于将录制好的前后双摄视频保存到系统相册"
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "用于读取相册中的截图和实况照片进行处理"
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "用于网络诊断与局域网设备发现"
         MARKETING_VERSION: "1.1.0"
         CURRENT_PROJECT_VERSION: "2"
         CODE_SIGN_ENTITLEMENTS: StoreSwitch/StoreSwitch.entitlements
@@ -73,3 +80,25 @@ targets:
             PrefersRightToLeft: false
             PrimaryLanguage: zh-Hans
             RequestsOpenAccess: true
+
+  HaloWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: HaloWidgets
+      - path: StoreSwitch/FocusRing.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.storeswitch.app.widgets
+        INFOPLIST_KEY_CFBundleDisplayName: "Halo 小组件"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSExtension: ""
+        CODE_SIGN_ENTITLEMENTS: HaloWidgets/HaloWidgets.entitlements
+        MARKETING_VERSION: "1.1.0"
+        CURRENT_PROJECT_VERSION: "2"
+    info:
+      path: HaloWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Halo 小组件
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
