@@ -1,4 +1,5 @@
 import Foundation
+import Security
 import UIKit
 
 /// 剪贴板历史（小功能）：进页/回前台时同步系统剪贴板，本地保存。
@@ -16,8 +17,21 @@ final class ClipboardStore: ObservableObject {
     private let key = "halo.clipboard.v1"
     private var lastChangeCount = -1
     /// 与键盘扩展共享（App Group）；无权限时退回标准存储
+    /// 运行时读自己签名里的 App Group，签名工具改了组名也能对上
+    static var appGroupID: String? {
+        guard let task = SecTaskCreateFromSelf(nil),
+              let value = SecTaskCopyValueForEntitlement(
+                task, "com.apple.security.application-groups" as CFString, nil),
+              let groups = value as? [String] else { return nil }
+        return groups.first
+    }
+
     static var sharedDefaults: UserDefaults {
-        UserDefaults(suiteName: "group.com.storeswitch.app") ?? .standard
+        if let group = appGroupID,
+           let defaults = UserDefaults(suiteName: group) {
+            return defaults
+        }
+        return UserDefaults(suiteName: "group.com.storeswitch.app") ?? .standard
     }
 
     init() { load() }
