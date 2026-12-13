@@ -157,8 +157,8 @@ final class LocalInstaller: @unchecked Sendable {
 
     // MARK: - CA 证书分发（用户首次安装需信任此 CA）
 
-    private static var caServer: Application?
-    private(set) static var caURL: URL?
+    private nonisolated(unsafe) static var caServer: Application?
+    private(set) nonisolated(unsafe) static var caURL: URL?
 
     /// 启动本地 HTTP 服务分发 rootCA.pem，返回 Safari 可打开的地址。
     /// 流程：Safari 打开 -> 允许下载描述文件 -> 设置里安装 -> 通用/关于本机/证书信任设置里开启完全信任。

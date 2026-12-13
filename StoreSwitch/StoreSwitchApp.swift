@@ -1,6 +1,6 @@
 import SwiftUI
 
-// 环轨商店 Orbit —— 一键切换 App Store 地区账号，App 内搜索、下载、安装。
+// 光环 Halo —— 一键切换 App Store 地区账号，App 内搜索、下载、安装，附订阅提醒。
 // 内部工程名 StoreSwitch，bundle id com.storeswitch.app。
 
 @main
@@ -17,8 +17,9 @@ struct StoreSwitchApp: App {
                 DownloadsView()
                     .tabItem { Label("下载", systemImage: "arrow.down.circle") }
             }
+            .tint(OrbitColor.highlight)
             .environmentObject(manager)
-            .preferredColorScheme(.dark)
+            .preferredColorScheme(.light)
         }
     }
 }
