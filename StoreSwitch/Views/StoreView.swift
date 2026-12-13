@@ -8,41 +8,29 @@ struct StoreView: View {
     @State private var searching = false
     @State private var errorText: String?
     @State private var searchedTerm = ""
+    @State private var rowsAppeared = false
 
     var body: some View {
         NavigationStack {
-            Group {
-                if manager.currentAccount == nil {
-                    ContentUnavailableView {
-                        Label("还没有账号", systemImage: "person.crop.circle.badge.plus")
-                    } description: {
-                        Text("先到「账号」页添加一个地区小号，点一下账号卡即可切换商店地区。")
-                    }
-                } else if results.isEmpty && !searching {
-                    ContentUnavailableView {
-                        Label("搜索 \(manager.currentAccount?.regionDisplayName ?? "")商店", systemImage: "magnifyingglass")
-                    } description: {
-                        Text("输入 App 名称，点「获取」直接下载安装，全程不用退系统账号。")
-                    }
-                } else {
-                    List(results) { software in
-                        SoftwareRow(software: software)
-                            .glassCard()
-                            .orbitRow()
-                    }
-                    .listStyle(.plain)
-                    .orbitListStyle()
+            VStack(spacing: 0) {
+                PageHeader(eyebrow: "Halo / Store", title: "光环商店") {
+                    accountMenu
                 }
+                content
             }
             .background { OrbitBackground() }
-            .navigationTitle("环轨商店")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { accountMenu }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .searchable(text: $term, prompt: "搜索 App")
             .onSubmit(of: .search) { runSearch() }
             .overlay {
-                if searching { ProgressView("搜索中…") }
+                if searching {
+                    VStack(spacing: 12) {
+                        ProgressView().tint(OrbitColor.highlight)
+                        MicroLabel(text: "Searching")
+                    }
+                    .padding(22)
+                    .glassCard(cornerRadius: 18, padding: 0)
+                }
             }
             .alert("出错了", isPresented: Binding(
                 get: { errorText != nil },
@@ -55,12 +43,38 @@ struct StoreView: View {
         }
     }
 
-    /// 顶部地区切换菜单：点一下切换当前商店
+    @ViewBuilder
+    private var content: some View {
+        if manager.currentAccount == nil {
+            OrbitEmptyState(
+                eyebrow: "No Account Yet",
+                headline: "先加一个地区小号",
+                message: "到「账号」页登录一次，点一下账号卡就切换商店地区，全程不退系统主账号。")
+        } else if results.isEmpty && !searching {
+            OrbitEmptyState(
+                eyebrow: "\(manager.currentAccount?.countryCode ?? "") Store",
+                headline: "搜\(manager.currentAccount?.regionDisplayName ?? "")商店",
+                message: "输入 App 名称，点「获取」直接下载安装到桌面。")
+        } else {
+            List {
+                ForEach(Array(results.enumerated()), id: \.element.id) { index, software in
+                    SoftwareRow(software: software)
+                        .glassCard()
+                        .staggerIn(index: index, appeared: rowsAppeared)
+                        .orbitRow()
+                }
+            }
+            .listStyle(.plain)
+            .orbitListStyle()
+        }
+    }
+
+    /// 顶部地区切换：玻璃胶囊，点一下切换当前商店
     private var accountMenu: some View {
         Menu {
             ForEach(manager.accounts, id: \.email) { account in
                 Button {
-                    manager.switchTo(account)
+                    withAnimation(OrbitMotion.slide) { manager.switchTo(account) }
                     if !searchedTerm.isEmpty { runSearch() }
                 } label: {
                     Label("\(account.regionDisplayName) · \(account.email)",
@@ -69,12 +83,21 @@ struct StoreView: View {
                 }
             }
         } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "globe")
+            HStack(spacing: 6) {
+                Text(manager.currentAccount?.countryCode ?? "--")
+                    .font(.system(size: 12, weight: .bold))
+                    .monospacedDigit()
                 Text(manager.currentAccount?.regionDisplayName ?? "未选地区")
-                    .font(.subheadline.weight(.medium))
-                Image(systemName: "chevron.down").font(.caption2)
+                    .font(.system(size: 13, weight: .semibold))
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(OrbitColor.muted)
             }
+            .foregroundStyle(OrbitColor.highlight)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .glassEffect(.regular.interactive(), in: Capsule())
+            .overlay { Capsule().strokeBorder(OrbitColor.line3, lineWidth: 1) }
         }
         .disabled(manager.accounts.isEmpty)
     }
@@ -85,11 +108,16 @@ struct StoreView: View {
         searchedTerm = query
         searching = true
         errorText = nil
+        rowsAppeared = false
         Task {
             do {
                 let found = try await manager.search(term: query)
-                withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { results = found }
-                if results.isEmpty {
+                results = found
+                // 下一帧再触发，错峰入场才看得见
+                DispatchQueue.main.async {
+                    withAnimation(OrbitMotion.enter) { rowsAppeared = true }
+                }
+                if found.isEmpty {
                     errorText = "在\(manager.currentAccount?.regionDisplayName ?? "当前")商店没搜到「\(query)」"
                 }
             } catch {
@@ -109,26 +137,38 @@ struct SoftwareRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 14) {
             AsyncImage(url: URL(string: software.artworkUrl)) { image in
                 image.resizable().scaledToFill()
             } placeholder: {
-                RoundedRectangle(cornerRadius: 12).fill(.quaternary)
+                RoundedRectangle(cornerRadius: 14).fill(OrbitColor.surface3)
             }
-            .frame(width: 56, height: 56)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .frame(width: 60, height: 60)
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .overlay {
+                RoundedRectangle(cornerRadius: 14)
+                    .strokeBorder(OrbitColor.line2, lineWidth: 1)
+            }
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(software.name).font(.headline).lineLimit(1)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(software.name)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(OrbitColor.text)
+                    .lineLimit(1)
                 Text(software.primaryGenreName + " · " + software.artistName)
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.system(size: 12))
+                    .foregroundStyle(OrbitColor.muted)
+                    .lineLimit(1)
                 Text("v\(software.version) · \(sizeText) · iOS \(software.minimumOsVersion)+")
-                    .font(.caption).foregroundStyle(.tertiary)
+                    .font(.system(size: 12))
+                    .monospacedDigit()
+                    .foregroundStyle(OrbitColor.dim)
+                    .lineLimit(1)
             }
-            Spacer()
+            Spacer(minLength: 8)
             actionButton
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 2)
     }
 
     private var sizeText: String {
@@ -141,19 +181,24 @@ struct SoftwareRow: View {
         if let item = downloadItem {
             switch item.state {
             case .downloading(let fraction):
-                VStack(spacing: 2) {
-                    ProgressView(value: fraction).frame(width: 52)
-                        .animation(.spring(response: 0.4, dampingFraction: 0.8), value: fraction)
-                    Text("\(Int(fraction * 100))%").font(.caption2).foregroundStyle(.secondary)
-                }
+                CountRing(fraction: fraction)
             case .preparing(let text), .installing(let text):
-                VStack(spacing: 2) {
-                    ProgressView()
-                    Text(text).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                VStack(spacing: 5) {
+                    ProgressView().tint(OrbitColor.highlight)
+                    Text(text)
+                        .font(.system(size: 11))
+                        .foregroundStyle(OrbitColor.muted)
+                        .lineLimit(1)
                 }
-                .frame(width: 64)
+                .frame(width: 66)
             case .injecting:
-                ProgressView()
+                VStack(spacing: 5) {
+                    ProgressView().tint(OrbitColor.highlight)
+                    Text("处理中")
+                        .font(.system(size: 11))
+                        .foregroundStyle(OrbitColor.muted)
+                }
+                .frame(width: 66)
             case .readyToInstall:
                 Button("安装") { Task { await manager.install(itemID: item.id) } }
                     .buttonStyle(OrbitButtonStyle(prominent: true))
