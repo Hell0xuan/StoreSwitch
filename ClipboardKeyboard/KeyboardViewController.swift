@@ -115,14 +115,14 @@ private struct KeyboardView: View {
         } else {
             items.insert(ClipItem(text: text), at: 0)
         }
-        let defaults = UserDefaults(suiteName: "group.com.storeswitch.app") ?? .standard
+        let defaults = ClipboardStore.sharedDefaults
         if let data = try? JSONEncoder().encode(items) {
             defaults.set(data, forKey: "halo.clipboard.v1")
         }
     }
 
     private func load() {
-        let defaults = UserDefaults(suiteName: "group.com.storeswitch.app") ?? .standard
+        let defaults = ClipboardStore.sharedDefaults
         if let data = defaults.data(forKey: "halo.clipboard.v1"),
            let decoded = try? JSONDecoder().decode([ClipItem].self, from: data) {
             items = decoded
