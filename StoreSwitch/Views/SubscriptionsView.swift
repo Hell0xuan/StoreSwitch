@@ -1,20 +1,107 @@
 import SwiftUI
 
+private enum SubscriptionFilter: Hashable, CaseIterable {
+    case all
+    case monthly
+    case yearly
+
+    var title: String {
+        switch self {
+        case .all: return "全部"
+        case .monthly: return "月付"
+        case .yearly: return "年付"
+        }
+    }
+}
+
 struct SubscriptionsView: View {
     @StateObject private var store = SubscriptionStore()
+    @State private var filter: SubscriptionFilter = .all
     @State private var editing: Subscription?
     @State private var showingAdd = false
     @State private var rowsAppeared = false
+    @State private var scrolled = false
+
+    private var filtered: [Subscription] {
+        switch filter {
+        case .all: return store.sorted
+        case .monthly: return store.sorted.filter { $0.cycle == .monthly }
+        case .yearly: return store.sorted.filter { $0.cycle == .yearly }
+        }
+    }
+
+    private var yearlyEstimateText: String {
+        let yearly = store.monthlyTotal * 12
+        return yearly.truncatingRemainder(dividingBy: 1) == 0
+            ? String(format: "¥%.0f", yearly)
+            : String(format: "¥%.2f", yearly)
+    }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 PageHeader(eyebrow: "Halo / Cycle", title: "订阅") {
-                    CircleActionButton(systemImage: "plus", prominent: true,
-                                       label: "添加订阅") { showingAdd = true }
+                    CircleActionButton(systemImage: "plus", prominent: true, label: "添加订阅") {
+                        showingAdd = true
+                    }
                 }
-                summary
-                content
+                .glassHeader(scrolled: scrolled)
+
+                if store.subscriptions.isEmpty {
+                    OrbitEmptyState(
+                        eyebrow: "Cycle / Halo",
+                        headline: "光环还没闭合",
+                        message: "添加订阅后按续费远近排列，续费前 3 天 09:00 本地提醒你。"
+                    ) {
+                        Button("添加订阅") { showingAdd = true }
+                            .buttonStyle(OrbitButtonStyle(prominent: true))
+                    }
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: OrbitSpace.lg) {
+                            heroSummary
+
+                            GlassTabs(
+                                options: SubscriptionFilter.allCases,
+                                selection: $filter
+                            ) { $0.title }
+
+                            SectionHeader(
+                                index: "01",
+                                title: "续费队列",
+                                trailing: "\(filtered.count)"
+                            )
+
+                            if filtered.isEmpty {
+                                Text("当前分类下还没有订阅。")
+                                    .font(OrbitType.body)
+                                    .foregroundStyle(OrbitColor.muted)
+                                    .frame(maxWidth: .infinity, alignment: .center)
+                                    .padding(.vertical, OrbitSpace.xl)
+                                    .glassCard()
+                            } else {
+                                LazyVStack(spacing: OrbitSpace.md) {
+                                    ForEach(Array(filtered.enumerated()), id: \.element.id) { index, subscription in
+                                        subscriptionRow(subscription)
+                                            .staggerIn(index: index, appeared: rowsAppeared)
+                                    }
+                                }
+                            }
+
+                            Text("续费前 3 天 09:00 本地提醒（每项可开关）。数据只存在本机。")
+                                .font(.system(size: 12))
+                                .foregroundStyle(OrbitColor.dim)
+                                .padding(.horizontal, 4)
+                        }
+                        .padding(.horizontal, OrbitSpace.lg)
+                        .padding(.top, OrbitSpace.xs)
+                        .padding(.bottom, OrbitSpace.dockClearance)
+                        .animation(OrbitMotion.slide, value: filtered.map(\.id))
+                    }
+                    .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 16 } action: { _, v in
+                        scrolled = v
+                    }
+                }
             }
             .background { OrbitBackground() }
             .toolbar(.hidden, for: .navigationBar)
@@ -33,62 +120,54 @@ struct SubscriptionsView: View {
         }
     }
 
-    /// 紧凑汇总卡：月总额 + 项数一行
-    private var summary: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(store.monthlyTotalText)
-                .font(OrbitType.display)
-                .tracking(-0.8)
-                    .monospacedDigit()
-                    .foregroundStyle(OrbitColor.primary)
-                    .contentTransition(.numericText(value: store.monthlyTotal))
-                    .animation(OrbitMotion.slide, value: store.monthlyTotal)
-            Text("/月")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(OrbitColor.muted)
-            Spacer()
-            Text("\(store.subscriptions.count) 项订阅")
-                .font(.system(size: 12))
-                .monospacedDigit()
-                .foregroundStyle(OrbitColor.muted)
-        }
-        .glassCard()
-        .padding(.horizontal, OrbitSpace.lg)
-        .padding(.bottom, OrbitSpace.md)
-    }
+    /// Clay 编辑级大数字主视觉摘要卡
+    private var heroSummary: some View {
+        let nearest = store.sorted.first
+        let nearestDays = nearest?.daysUntilRenewal() ?? 0
+        let urgent = nearest != nil && nearestDays <= 3
 
-    @ViewBuilder
-    private var content: some View {
-        if store.subscriptions.isEmpty {
-            OrbitEmptyState(
-                eyebrow: "Cycle / Halo",
-                headline: "光环还没闭合",
-                message: "添加订阅后，这里按续费远近排队，续费前 3 天提醒你。") {
-                Button("添加订阅") { showingAdd = true }
-                    .buttonStyle(OrbitButtonStyle(prominent: true))
-            }
-        } else {
-            List {
-                Section {
-                    ForEach(Array(store.sorted.enumerated()), id: \.element.id) { index, subscription in
-                        subscriptionRow(subscription)
-                            .staggerIn(index: index, appeared: rowsAppeared)
-                            .orbitRow()
+        return ClayHeroCard {
+            VStack(alignment: .leading, spacing: OrbitSpace.md) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        MicroLabel(text: "Monthly Burn", color: OrbitColor.muted)
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(store.monthlyTotalText)
+                                .font(OrbitType.heroDisplay)
+                                .tracking(-1.2)
+                                .monospacedDigit()
+                                .foregroundStyle(OrbitColor.primary)
+                                .contentTransition(.numericText(value: store.monthlyTotal))
+                                .animation(OrbitMotion.slide, value: store.monthlyTotal)
+                            Text("/ 月")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(OrbitColor.muted)
+                        }
                     }
-                    .onDelete { offsets in
-                        offsets.map { store.sorted[$0] }.forEach { store.delete($0) }
+                    Spacer(minLength: 8)
+                    if let nearest {
+                        StatusPill(
+                            text: nearestDays == 0 ? "今天 · \(nearest.name)" : "\(nearestDays) 天后 · \(nearest.name)",
+                            systemImage: urgent ? "bell.badge.fill" : "clock",
+                            color: urgent ? OrbitColor.warning : OrbitColor.primary,
+                            filled: urgent
+                        )
                     }
-                } footer: {
-                    Text("续费前 3 天 09:00 本地提醒（每项可开关）。数据只存在本机。")
-                        .font(.system(size: 12))
+                }
+
+                HStack(spacing: OrbitSpace.md) {
+                    Text("年计约 \(yearlyEstimateText)")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(OrbitColor.muted)
+                    Text("·")
                         .foregroundStyle(OrbitColor.dim)
-                        .padding(.top, OrbitSpace.sm)
+                    Text("共 \(store.subscriptions.count) 项订阅")
+                        .font(.system(size: 12.5))
+                        .monospacedDigit()
+                        .foregroundStyle(OrbitColor.dim)
                 }
             }
-            .listStyle(.plain)
-            .orbitListStyle()
-            .contentMargins(.bottom, 16, for: .scrollContent)
-            .animation(OrbitMotion.slide, value: store.sorted.map(\.id))
         }
     }
 
@@ -99,7 +178,6 @@ struct SubscriptionsView: View {
             editing = subscription
         } label: {
             HStack(spacing: OrbitSpace.md) {
-                // 周期环：距续费越近环越满，≤3 天才上强调色
                 ZStack {
                     Circle().stroke(OrbitColor.line2, lineWidth: 3.5)
                     Circle()
@@ -112,13 +190,20 @@ struct SubscriptionsView: View {
                         .monospacedDigit()
                         .foregroundStyle(urgent ? OrbitColor.warning : OrbitColor.primary)
                 }
-                .frame(width: 42, height: 42)
+                .frame(width: 44, height: 44)
 
                 VStack(alignment: .leading, spacing: OrbitSpace.xs) {
-                    Text(subscription.name)
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(OrbitColor.text)
-                        .lineLimit(1)
+                    HStack(spacing: 6) {
+                        Text(subscription.name)
+                            .font(OrbitType.headline)
+                            .foregroundStyle(OrbitColor.text)
+                            .lineLimit(1)
+                        if !subscription.reminderEnabled {
+                            Image(systemName: "bell.slash")
+                                .font(.system(size: 11))
+                                .foregroundStyle(OrbitColor.dim)
+                        }
+                    }
                     Text(subscription.renewalText)
                         .font(.system(size: 12))
                         .monospacedDigit()
@@ -131,15 +216,15 @@ struct SubscriptionsView: View {
                     }
                 }
                 Spacer(minLength: 8)
-                VStack(alignment: .trailing, spacing: OrbitSpace.xs) {
+                VStack(alignment: .trailing, spacing: 4) {
                     Text(subscription.amountText)
-                        .font(.system(size: 17, weight: .bold))
+                        .font(.system(size: 18, weight: .bold))
                         .monospacedDigit()
-                        .foregroundStyle(OrbitColor.primary)
-                    Text(days == 0 ? "今天续费" : "\(days) 天后")
-                        .font(.system(size: 11, weight: .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(urgent ? OrbitColor.warning : OrbitColor.dim)
+                        .foregroundStyle(OrbitColor.text)
+                    StatusPill(
+                        text: days == 0 ? "今天续费" : "\(days) 天后",
+                        color: urgent ? OrbitColor.warning : OrbitColor.muted
+                    )
                 }
             }
             .glassCard()
@@ -150,20 +235,21 @@ struct SubscriptionsView: View {
             Button { editing = subscription } label: {
                 Label("编辑", systemImage: "pencil")
             }
-            Button(role: .destructive) { store.delete(subscription) } label: {
+            Button(role: .destructive) {
+                withAnimation(OrbitMotion.exit) { store.delete(subscription) }
+            } label: {
                 Label("删除", systemImage: "trash")
             }
         }
     }
 
-    /// 周期进度：月付按 30 天、年付按 365 天估算环填充
     private func cycleFraction(_ subscription: Subscription, days: Int) -> Double {
         let cycleDays = subscription.cycle == .monthly ? 30.0 : 365.0
         return min(max(1 - Double(days) / cycleDays, 0.04), 1)
     }
 }
 
-/// 添加/编辑订阅表单：液态玻璃底 + 黑白控件
+/// 添加/编辑订阅表单：定制 Liquid Glass 输入卡片
 struct SubscriptionEditView: View {
     @ObservedObject var store: SubscriptionStore
     let subscription: Subscription?
@@ -188,73 +274,135 @@ struct SubscriptionEditView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                PageHeader(eyebrow: subscription == nil ? "Halo / New" : "Halo / Edit",
-                           title: subscription == nil ? "添加订阅" : "编辑订阅")
-                Form {
-                    Section {
-                        TextField("名称，如 iCloud+", text: $name)
-                        HStack {
-                            Text("¥").foregroundStyle(OrbitColor.muted)
-                            TextField("金额", text: $amountText)
-                                .keyboardType(.decimalPad)
-                                .monospacedDigit()
+                PageHeader(
+                    eyebrow: subscription == nil ? "Halo / New" : "Halo / Edit",
+                    title: subscription == nil ? "添加订阅" : "编辑订阅"
+                )
+
+                ScrollView {
+                    VStack(spacing: OrbitSpace.md) {
+                        GlassInputContainer(label: "订阅名称") {
+                            TextField("例如 iCloud+ 200GB", text: $name)
                         }
-                        Picker("周期", selection: $cycle) {
-                            ForEach(Subscription.Cycle.allCases, id: \.self) { item in
-                                Text(item.label).tag(item)
+
+                        GlassInputContainer(label: "金额与周期") {
+                            VStack(spacing: OrbitSpace.md) {
+                                HStack(spacing: 8) {
+                                    Text("¥")
+                                        .font(.system(size: 18, weight: .bold))
+                                        .foregroundStyle(OrbitColor.primary)
+                                    TextField("金额", text: $amountText)
+                                        .keyboardType(.decimalPad)
+                                        .monospacedDigit()
+                                }
+                                GlassTabs(
+                                    options: Subscription.Cycle.allCases,
+                                    selection: $cycle
+                                ) { $0.label }
                             }
                         }
-                        .pickerStyle(.segmented)
-                        if cycle == .yearly {
-                            Picker("续费月", selection: $renewalMonth) {
-                                ForEach(1...12, id: \.self) { month in
-                                    Text("\(month) 月").tag(month)
+
+                        GlassInputContainer(label: "续费日期") {
+                            VStack(spacing: OrbitSpace.md) {
+                                if cycle == .yearly {
+                                    HStack {
+                                        Text("续费月份")
+                                            .foregroundStyle(OrbitColor.muted)
+                                        Spacer()
+                                        Picker("续费月", selection: $renewalMonth) {
+                                            ForEach(1...12, id: \.self) { month in
+                                                Text("\(month) 月").tag(month)
+                                            }
+                                        }
+                                        .pickerStyle(.menu)
+                                        .tint(OrbitColor.primary)
+                                    }
+                                }
+                                HStack {
+                                    Text("每月续费日")
+                                        .foregroundStyle(OrbitColor.muted)
+                                    Spacer()
+                                    HStack(spacing: 12) {
+                                        Button {
+                                            renewalDay = renewalDay > 1 ? renewalDay - 1 : 31
+                                        } label: {
+                                            Image(systemName: "minus")
+                                                .font(.system(size: 12, weight: .bold))
+                                                .frame(width: 28, height: 28)
+                                                .background(Circle().fill(OrbitColor.surface2))
+                                        }
+                                        .buttonStyle(OrbitCardButtonStyle())
+
+                                        Text("\(renewalDay) 日")
+                                            .font(.system(size: 15, weight: .semibold))
+                                            .monospacedDigit()
+                                            .frame(minWidth: 42)
+
+                                        Button {
+                                            renewalDay = renewalDay < 31 ? renewalDay + 1 : 1
+                                        } label: {
+                                            Image(systemName: "plus")
+                                                .font(.system(size: 12, weight: .bold))
+                                                .frame(width: 28, height: 28)
+                                                .background(Circle().fill(OrbitColor.surface2))
+                                        }
+                                        .buttonStyle(OrbitCardButtonStyle())
+                                    }
                                 }
                             }
                         }
-                        Stepper(value: $renewalDay, in: 1...31) {
-                            HStack {
-                                Text("续费日")
-                                Spacer()
-                                Text("\(renewalDay) 日")
-                                    .monospacedDigit()
-                                    .foregroundStyle(OrbitColor.muted)
-                            }
+
+                        GlassInputContainer(label: "备注", trailingHint: "可选") {
+                            TextField("套餐说明、到期时间等", text: $note)
                         }
-                        TextField("备注（可选）", text: $note)
-                    }
-                    Section {
-                        Toggle("续费前 3 天 09:00 提醒", isOn: $reminderEnabled)
-                            .tint(OrbitColor.primary)
-                    } footer: {
-                        Text("本地通知，不联网。改动后提醒自动同步。")
-                            .foregroundStyle(OrbitColor.dim)
-                    }
-                    if subscription != nil {
-                        Section {
+
+                        VStack(alignment: .leading, spacing: 6) {
+                            Toggle("续费前 3 天 09:00 提醒", isOn: $reminderEnabled)
+                                .font(OrbitType.body)
+                                .tint(OrbitColor.primary)
+                            Text("本地通知，不联网。改动后提醒自动同步。")
+                                .font(.system(size: 12))
+                                .foregroundStyle(OrbitColor.dim)
+                        }
+                        .glassCard()
+
+                        if subscription != nil {
                             Button(role: .destructive) {
                                 if let subscription { store.delete(subscription) }
                                 dismiss()
                             } label: {
-                                Text("删除这个订阅")
+                                HStack(spacing: 6) {
+                                    Image(systemName: "trash")
+                                    Text("删除这个订阅")
+                                }
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(OrbitColor.danger)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 44)
                             }
+                            .glassCard(padding: 8)
                         }
                     }
+                    .padding(.horizontal, OrbitSpace.lg)
+                    .padding(.bottom, 96)
                 }
-                .scrollContentBackground(.hidden)
             }
             .background { OrbitBackground() }
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .bottom) {
-                HStack(spacing: 14) {
+                HStack(spacing: OrbitSpace.md) {
                     Button("取消") { dismiss() }
                         .buttonStyle(OrbitButtonStyle())
+                        .frame(maxWidth: .infinity)
                     Button("保存") { save() }
                         .buttonStyle(OrbitButtonStyle(prominent: true))
+                        .frame(maxWidth: .infinity)
                         .disabled(!canSave)
-                        .opacity(canSave ? 1 : 0.4)
+                        .opacity(canSave ? 1 : 0.45)
                 }
-                .padding(.bottom, 12)
+                .padding(.horizontal, OrbitSpace.lg)
+                .padding(.vertical, 12)
+                .background(.ultraThinMaterial)
             }
             .onAppear { loadOnce() }
         }

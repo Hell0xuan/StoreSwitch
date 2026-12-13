@@ -1,63 +1,110 @@
 import SwiftUI
 
-/// 剪贴板历史（小功能）：搜索、置顶、点按复制。浅色液态玻璃，与主界面同语言。
+private enum ClipboardFilter: Hashable, CaseIterable {
+    case all
+    case pinned
+
+    var title: String {
+        switch self {
+        case .all: return "全部"
+        case .pinned: return "已置顶"
+        }
+    }
+}
+
+/// 剪贴板历史：Clay 留白布局 + GlassButtonGroup 头部聚合 + Travel 分段透镜过滤。
 struct ClipboardView: View {
     @EnvironmentObject private var store: ClipboardStore
     @State private var query = ""
+    @State private var filter: ClipboardFilter = .all
     @State private var copiedID: UUID?
     @State private var rowsAppeared = false
     @Environment(\.scenePhase) private var scenePhase
     @State private var scrolled = false
 
     private var filtered: [ClipItem] {
-        guard !query.isEmpty else { return store.items }
-        return store.items.filter { $0.text.localizedCaseInsensitiveContains(query) }
+        let base = filter == .pinned ? store.items.filter(\.pinned) : store.items
+        guard !query.isEmpty else { return base }
+        return base.filter { $0.text.localizedCaseInsensitiveContains(query) }
+    }
+
+    private var pinnedCount: Int {
+        store.items.filter(\.pinned).count
     }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                VStack(spacing: 0) {
-                PageHeader(eyebrow: "Halo / Clipboard", title: "剪贴板") {
-                    Button { store.syncFromPasteboard() } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 40, height: 40)
-                            .background(Circle().fill(OrbitColor.primary))
-                    }
-                    .buttonStyle(OrbitCardButtonStyle())
-                    .accessibilityLabel("收录当前剪贴板")
-                    if !store.items.isEmpty {
-                        Button { store.clearUnpinned() } label: {
-                            Image(systemName: "trash")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(OrbitColor.primary)
-                                .frame(width: 40, height: 40)
-                                .background(Circle().fill(OrbitColor.primarySoft))
-                                .overlay { Circle().strokeBorder(OrbitColor.line3, lineWidth: 1) }
+                VStack(spacing: OrbitSpace.sm) {
+                    PageHeader(eyebrow: "Halo / Clipboard", title: "剪贴板") {
+                        GlassButtonGroup {
+                            Button {
+                                withAnimation(OrbitMotion.slide) {
+                                    store.syncFromPasteboard(force: true)
+                                }
+                            } label: {
+                                Image(systemName: "plus")
+                                    .font(.system(size: 14, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 36, height: 36)
+                                    .background(Circle().fill(OrbitColor.primary))
+                            }
+                            .buttonStyle(OrbitCardButtonStyle())
+                            .accessibilityLabel("收录当前剪贴板")
+
+                            if !store.items.isEmpty {
+                                Button {
+                                    withAnimation(OrbitMotion.exit) {
+                                        store.clearUnpinned()
+                                    }
+                                } label: {
+                                    Image(systemName: "trash")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(OrbitColor.muted)
+                                        .frame(width: 36, height: 36)
+                                        .background(Circle().fill(Color.white.opacity(0.75)))
+                                }
+                                .buttonStyle(OrbitCardButtonStyle())
+                                .accessibilityLabel("清空未置顶")
+                            }
                         }
-                        .buttonStyle(OrbitCardButtonStyle())
-                        .accessibilityLabel("清空未置顶")
                     }
-                }
-                HaloSearchField(placeholder: "搜索剪贴板历史", text: $query)
+
+                    HaloSearchField(placeholder: "搜索剪贴板历史", text: $query)
+                        .padding(.horizontal, OrbitSpace.lg)
+
+                    GlassTabs(
+                        options: ClipboardFilter.allCases,
+                        selection: $filter
+                    ) { option in
+                        switch option {
+                        case .all:
+                            return "全部 · \(store.items.count)"
+                        case .pinned:
+                            return "已置顶 · \(pinnedCount)"
+                        }
+                    }
                     .padding(.horizontal, OrbitSpace.lg)
                     .padding(.bottom, OrbitSpace.md)
                 }
                 .glassHeader(scrolled: scrolled)
+
                 content
             }
             .background { OrbitBackground() }
             .toolbar(.hidden, for: .navigationBar)
             .onAppear {
-                store.reload(); store.syncFromPasteboard()
+                store.reload()
+                store.syncFromPasteboard()
                 DispatchQueue.main.async {
                     withAnimation(OrbitMotion.enter) { rowsAppeared = true }
                 }
             }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { store.reload(); store.syncFromPasteboard() }
+                if phase == .active {
+                    store.reload()
+                    store.syncFromPasteboard()
+                }
             }
         }
     }
@@ -67,86 +114,135 @@ struct ClipboardView: View {
         if filtered.isEmpty {
             OrbitEmptyState(
                 eyebrow: "Clipboard / Halo",
-                headline: query.isEmpty ? "还没有记录" : "没搜到",
-                message: query.isEmpty
-                    ? "复制一段文字，再打开这里自动收录，或点右上 + 手动收录。若没反应，去设置 → Halo → 从其他 App 粘贴选允许。"
-                    : "换个关键词试试。")
-        } else {
-            List {
-                Section {
-                    ForEach(Array(filtered.enumerated()), id: \.element.id) { index, item in
-                        row(item)
-                            .glassCard()
-                            .staggerIn(index: index, appeared: rowsAppeared)
-                            .orbitRow()
-                            .swipeActions(edge: .trailing) {
-                                Button(role: .destructive) { store.remove(item) } label: {
-                                    Label("删除", systemImage: "trash")
-                                }
-                                Button { store.togglePin(item) } label: {
-                                    Label(item.pinned ? "取消置顶" : "置顶",
-                                          systemImage: item.pinned ? "pin.slash" : "pin")
-                                }
-                                .tint(OrbitColor.primary)
-                            }
+                headline: emptyHeadline,
+                message: emptyMessage
+            ) {
+                if query.isEmpty && filter == .all {
+                    Button {
+                        store.syncFromPasteboard(force: true)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "doc.on.clipboard")
+                                .font(.system(size: 13, weight: .bold))
+                            Text("收录当前剪贴板")
+                        }
                     }
+                    .buttonStyle(OrbitButtonStyle(prominent: true))
                 }
             }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .contentMargins(.bottom, 16, for: .scrollContent)
-            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 24 } action: { _, v in
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: OrbitSpace.md) {
+                    SectionHeader(
+                        index: "01",
+                        title: filter == .pinned ? "置顶片段" : "历史记录",
+                        trailing: "\(filtered.count)"
+                    )
+
+                    LazyVStack(spacing: OrbitSpace.md) {
+                        ForEach(Array(filtered.enumerated()), id: \.element.id) { index, item in
+                            row(item)
+                                .staggerIn(index: index, appeared: rowsAppeared)
+                        }
+                    }
+                }
+                .padding(.horizontal, OrbitSpace.lg)
+                .padding(.top, OrbitSpace.xs)
+                .padding(.bottom, OrbitSpace.dockClearance)
+                .animation(OrbitMotion.slide, value: filtered.map(\.id))
+            }
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 16 } action: { _, v in
                 scrolled = v
             }
-            .animation(OrbitMotion.slide, value: filtered.map(\.id))
         }
     }
 
+    private var emptyHeadline: String {
+        if !query.isEmpty { return "没找到匹配记录" }
+        return filter == .pinned ? "还没有置顶内容" : "剪贴板空空如也"
+    }
+
+    private var emptyMessage: String {
+        if !query.isEmpty { return "换个关键词试试。" }
+        if filter == .pinned { return "长按或点卡片右侧图钉，即可固定常用文本。" }
+        return "复制文字后切到 Halo 键盘会自动收录，也可点右上 + 立即同步。"
+    }
+
     private func row(_ item: ClipItem) -> some View {
-        Button {
-            store.copy(item)
-            withAnimation(OrbitMotion.morph) { copiedID = item.id }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-                if copiedID == item.id { copiedID = nil }
-            }
-        } label: {
-            HStack(alignment: .top, spacing: OrbitSpace.md) {
-                VStack(alignment: .leading, spacing: OrbitSpace.xs) {
+        let isCopied = copiedID == item.id
+
+        return HStack(alignment: .top, spacing: OrbitSpace.md) {
+            Button {
+                store.copy(item)
+                withAnimation(OrbitMotion.morph) { copiedID = item.id }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                    if copiedID == item.id {
+                        withAnimation(OrbitMotion.exit) { copiedID = nil }
+                    }
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: 8) {
                     Text(item.text)
-                        .font(.system(size: 15))
+                        .font(OrbitType.body)
                         .foregroundStyle(OrbitColor.text)
                         .lineLimit(3)
                         .multilineTextAlignment(.leading)
+
                     HStack(spacing: OrbitSpace.sm) {
                         if item.pinned {
-                            StatusPill(text: "已置顶", systemImage: "pin.fill")
+                            StatusPill(text: "置顶", systemImage: "pin.fill", color: OrbitColor.primary)
                         }
                         Text(item.date.formatted(date: .abbreviated, time: .shortened))
-                            .font(.system(size: 11))
+                            .font(.system(size: 11.5))
                             .foregroundStyle(OrbitColor.dim)
-                        Text("\(item.text.count) 字")
-                            .font(.system(size: 11))
+                        Text("· \(item.text.count) 字")
+                            .font(.system(size: 11.5))
                             .monospacedDigit()
                             .foregroundStyle(OrbitColor.dim)
                     }
                 }
-                Spacer(minLength: OrbitSpace.sm)
-                Image(systemName: copiedID == item.id ? "checkmark.circle.fill" : "doc.on.doc")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(copiedID == item.id ? OrbitColor.success : OrbitColor.dim)
-                    .scaleEffect(copiedID == item.id ? 1.25 : 1)
-                    .contentTransition(.symbolEffect(.replace))
-                    .animation(OrbitMotion.morph, value: copiedID)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            .contentShape(Rectangle())
+            .buttonStyle(OrbitCardButtonStyle())
+
+            VStack(spacing: OrbitSpace.sm) {
+                Button {
+                    withAnimation(OrbitMotion.slide) { store.togglePin(item) }
+                } label: {
+                    Image(systemName: item.pinned ? "pin.fill" : "pin")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(item.pinned ? OrbitColor.primary : OrbitColor.dim)
+                        .frame(width: 32, height: 32)
+                        .background(Circle().fill(item.pinned ? OrbitColor.primarySoft : OrbitColor.surface2))
+                }
+                .buttonStyle(OrbitCardButtonStyle())
+                .accessibilityLabel(item.pinned ? "取消置顶" : "置顶")
+
+                Image(systemName: isCopied ? "checkmark.circle.fill" : "doc.on.doc")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(isCopied ? OrbitColor.success : OrbitColor.dim)
+                    .frame(width: 32, height: 32)
+                    .contentTransition(.symbolEffect(.replace))
+            }
         }
-        .buttonStyle(OrbitCardButtonStyle())
+        .glassCard()
         .contextMenu {
-            Button { store.togglePin(item) } label: {
+            Button {
+                store.copy(item)
+            } label: {
+                Label("复制文本", systemImage: "doc.on.doc")
+            }
+            Button {
+                withAnimation(OrbitMotion.slide) { store.togglePin(item) }
+            } label: {
                 Label(item.pinned ? "取消置顶" : "置顶",
                       systemImage: item.pinned ? "pin.slash" : "pin")
             }
-            Button(role: .destructive) { store.remove(item) } label: {
+            Divider()
+            Button(role: .destructive) {
+                withAnimation(OrbitMotion.exit) { store.remove(item) }
+            } label: {
                 Label("删除", systemImage: "trash")
             }
         }
