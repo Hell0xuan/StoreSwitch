@@ -567,7 +567,7 @@ struct StoreView: View {
                 // 主动作：切系统账号（原生下载配套）
                 Button {
                     UIPasteboard.general.string = account.email
-                    if let url = URL(string: "itms-ui://") {
+                    if let url = URL(string: "itms-apps://apps.apple.com/account") {
                         UIApplication.shared.open(url)
                     }
                 } label: {
