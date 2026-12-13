@@ -1,0 +1,75 @@
+name: Build Orbit IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select latest Xcode
+        run: |
+          XCODE_APP=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+          echo "Using $XCODE_APP"
+          sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          xcodebuild -version
+          swift --version
+
+      - name: Generate app icon
+        run: python3 scripts/make_icon.py
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Resolve packages
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project StoreSwitch.xcodeproj \
+            -scheme StoreSwitch
+
+      - name: Build unsigned archive
+        run: |
+          xcodebuild clean archive \
+            -project StoreSwitch.xcodeproj \
+            -scheme StoreSwitch \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/StoreSwitch.xcarchive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package .ipa
+        run: |
+          mkdir -p build/Payload
+          cp -r build/StoreSwitch.xcarchive/Products/Applications/StoreSwitch.app build/Payload/
+          cd build
+          zip -r StoreSwitch.ipa Payload
+
+      - name: Verify .ipa
+        run: |
+          ls -lh build/StoreSwitch.ipa
+          rm -rf /tmp/ipa-check
+          mkdir -p /tmp/ipa-check
+          unzip -q build/StoreSwitch.ipa -d /tmp/ipa-check
+          test -f /tmp/ipa-check/Payload/StoreSwitch.app/StoreSwitch
+          test -f "/tmp/ipa-check/Payload/StoreSwitch.app/Certificates/localhost.qaq.wiki/rootCA.pem"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' /tmp/ipa-check/Payload/StoreSwitch.app/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' /tmp/ipa-check/Payload/StoreSwitch.app/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' /tmp/ipa-check/Payload/StoreSwitch.app/Info.plist
+
+      - name: Upload StoreSwitch.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: StoreSwitch-IPA
+          path: build/StoreSwitch.ipa
+          retention-days: 30
