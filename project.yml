@@ -35,6 +35,8 @@ targets:
         product: ApplePackage
       - package: Vapor
         product: Vapor
+      - target: ClipboardKeyboard
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.storeswitch.app
@@ -48,3 +50,32 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         MARKETING_VERSION: "1.1.0"
         CURRENT_PROJECT_VERSION: "2"
+        CODE_SIGN_ENTITLEMENTS: StoreSwitch/StoreSwitch.entitlements
+
+  ClipboardKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ClipboardKeyboard
+      - path: StoreSwitch/Clipboard.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.storeswitch.app.clipboardkeyboard
+        INFOPLIST_KEY_CFBundleDisplayName: "Halo 剪贴板"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSExtension: ""
+        CODE_SIGN_ENTITLEMENTS: ClipboardKeyboard/ClipboardKeyboard.entitlements
+        MARKETING_VERSION: "1.1.0"
+        CURRENT_PROJECT_VERSION: "2"
+    info:
+      path: ClipboardKeyboard/Info.plist
+      properties:
+        CFBundleDisplayName: Halo 剪贴板
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+          NSExtensionAttributes:
+            IsASCIICapable: false
+            PrefersRightToLeft: false
+            PrimaryLanguage: zh-Hans
+            RequestsOpenAccess: true
