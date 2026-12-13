@@ -1,5 +1,6 @@
 import ApplePackage
 import SwiftUI
+import UIKit
 
 struct AccountsView: View {
     @EnvironmentObject private var manager: StoreManager
@@ -120,6 +121,15 @@ struct AccountsView: View {
         .contextMenu {
             Button { manager.switchTo(account) } label: {
                 Label("切换到此商店", systemImage: "arrow.left.arrow.right")
+            }
+            Button {
+                // 系统账号切换只能在苹果界面完成：复制邮箱并直达账号页
+                UIPasteboard.general.string = account.email
+                if let url = URL(string: "itms-ui://") {
+                    UIApplication.shared.open(url)
+                }
+            } label: {
+                Label("切系统 App Store 账号", systemImage: "person.crop.circle.badge.checkmark")
             }
             Button(role: .destructive) { manager.deleteAccount(account) } label: {
                 Label("删除账号", systemImage: "trash")
