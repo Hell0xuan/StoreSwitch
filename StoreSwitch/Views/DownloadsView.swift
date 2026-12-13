@@ -4,6 +4,7 @@ struct DownloadsView: View {
     @EnvironmentObject private var manager: StoreManager
     @State private var showingCertGuide = false
     @State private var showingSubscriptions = false
+    @State private var showingClipboard = false
     @State private var rowsAppeared = false
 
     var body: some View {
@@ -16,6 +17,7 @@ struct DownloadsView: View {
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showingCertGuide) { CertificateGuideView() }
             .sheet(isPresented: $showingSubscriptions) { SubscriptionsView() }
+            .sheet(isPresented: $showingClipboard) { ClipboardView() }
             .onAppear {
                 DispatchQueue.main.async {
                     withAnimation(OrbitMotion.enter) { rowsAppeared = true }
@@ -72,6 +74,35 @@ struct DownloadsView: View {
                                 .font(.system(size: 16, weight: .semibold))
                                 .foregroundStyle(OrbitColor.text)
                             Text("小功能 · 续费前 3 天提醒")
+                                .font(.system(size: 12))
+                                .foregroundStyle(OrbitColor.muted)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(OrbitColor.dim)
+                    }
+                    .glassCard()
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(OrbitCardButtonStyle())
+                .orbitRow()
+
+                Button {
+                    showingClipboard = true
+                } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: "doc.on.clipboard")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(OrbitColor.highlight)
+                            .frame(width: 44, height: 44)
+                            .background(Circle().fill(OrbitColor.surface3))
+                            .overlay { Circle().strokeBorder(OrbitColor.line3, lineWidth: 1) }
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("剪贴板历史")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(OrbitColor.text)
+                            Text("小功能 · 复制过的内容都在这")
                                 .font(.system(size: 12))
                                 .foregroundStyle(OrbitColor.muted)
                         }
