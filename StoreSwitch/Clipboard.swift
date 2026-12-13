@@ -1,5 +1,4 @@
 import Foundation
-import Security
 import UIKit
 
 /// 剪贴板历史（小功能）：进页/回前台时同步系统剪贴板，本地保存。
@@ -17,13 +16,30 @@ final class ClipboardStore: ObservableObject {
     private let key = "halo.clipboard.v1"
     private var lastChangeCount = -1
     /// 与键盘扩展共享（App Group）；无权限时退回标准存储
-    /// 运行时读自己签名里的 App Group，签名工具改了组名也能对上
+    /// 运行时读签名描述文件里的 App Group，签名工具改了组名也能对上
     static var appGroupID: String? {
-        guard let task = SecTaskCreateFromSelf(nil),
-              let value = SecTaskCopyValueForEntitlement(
-                task, "com.apple.security.application-groups" as CFString, nil),
-              let groups = value as? [String] else { return nil }
-        return groups.first
+        // 主 App 的描述文件在自身包内；键盘扩展在父 App 包内
+        var urls: [URL] = []
+        urls.append(Bundle.main.bundleURL.appendingPathComponent("embedded.mobileprovision"))
+        urls.append(Bundle.main.bundleURL
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("embedded.mobileprovision"))
+        for url in urls {
+            guard let data = try? Data(contentsOf: url),
+                  let text = String(data: data, encoding: .isoLatin1),
+                  let start = text.range(of: "<?xml"),
+                  let end = text.range(of: "</plist>"),
+                  let plistData = String(text[start.lowerBound..<end.upperBound])
+                      .data(using: .utf8),
+                  let plist = try? PropertyListSerialization.propertyList(
+                      from: plistData, options: [], format: nil) as? [String: Any],
+                  let entitlements = plist["Entitlements"] as? [String: Any],
+                  let groups = entitlements["com.apple.security.application-groups"]
+                      as? [String],
+                  let first = groups.first else { continue }
+            return first
+        }
+        return nil
     }
 
     static var sharedDefaults: UserDefaults {
