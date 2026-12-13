@@ -137,8 +137,20 @@ final class LocalInstaller: @unchecked Sendable {
     }
 
     private static func certURL(_ name: String) -> URL? {
-        Bundle.main.url(forResource: name, withExtension: "pem",
-                        subdirectory: "Certificates/localhost.qaq.wiki")
+        let encoded: String
+        switch name {
+        case "rootCA": encoded = EmbeddedCerts.rootCA
+        case "localhost.qaq.wiki": encoded = EmbeddedCerts.serverCert
+        case "localhost.qaq.wiki-key": encoded = EmbeddedCerts.serverKey
+        default: return nil
+        }
+        guard let data = Data(base64Encoded: encoded) else { return nil }
+        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("certs", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = dir.appendingPathComponent(name + ".pem")
+        try? data.write(to: url)
+        return url
     }
 
     static func setupTLS() throws -> TLSConfiguration {
