@@ -22,7 +22,7 @@ struct ClipboardView: View {
                             Image(systemName: "trash")
                                 .font(.system(size: 15, weight: .semibold))
                                 .foregroundStyle(OrbitColor.highlight)
-                                .frame(width: 40, height: 40)
+                                .frame(width: 36, height: 36)
                                 .background(Circle().fill(OrbitColor.surface3))
                                 .overlay { Circle().strokeBorder(OrbitColor.line3, lineWidth: 1) }
                         }
@@ -30,11 +30,24 @@ struct ClipboardView: View {
                         .accessibilityLabel("清空未置顶")
                     }
                 }
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(OrbitColor.dim)
+                    TextField("搜索剪贴板历史", text: $query)
+                        .font(.system(size: 16))
+                        .autocorrectionDisabled()
+                }
+                .padding(.horizontal, 14)
+                .frame(height: 46)
+                .background(Capsule().fill(OrbitColor.surface3))
+                .overlay { Capsule().strokeBorder(OrbitColor.line3, lineWidth: 1) }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 10)
                 content
             }
             .background { OrbitBackground() }
             .toolbar(.hidden, for: .navigationBar)
-            .searchable(text: $query, prompt: "搜索剪贴板历史")
             .onAppear {
                 store.syncFromPasteboard()
                 DispatchQueue.main.async {
@@ -99,11 +112,17 @@ struct ClipboardView: View {
                         .multilineTextAlignment(.leading)
                     HStack(spacing: 8) {
                         if item.pinned {
-                            MicroLabel(text: "Pinned")
+                            Text("已置顶")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(OrbitColor.muted)
                         }
-                        MicroLabel(text: item.date.formatted(date: .abbreviated, time: .shortened),
-                                   color: OrbitColor.dim)
-                        MicroLabel(text: "\(item.text.count) Chars", color: OrbitColor.dim)
+                        Text(item.date.formatted(date: .abbreviated, time: .shortened))
+                            .font(.system(size: 11))
+                            .foregroundStyle(OrbitColor.dim)
+                        Text("\(item.text.count) 字")
+                            .font(.system(size: 11))
+                            .monospacedDigit()
+                            .foregroundStyle(OrbitColor.dim)
                     }
                 }
                 Spacer(minLength: 8)

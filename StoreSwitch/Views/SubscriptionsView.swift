@@ -14,7 +14,7 @@ struct SubscriptionsView: View {
                         Image(systemName: "plus")
                             .font(.system(size: 16, weight: .bold))
                             .foregroundStyle(OrbitColor.background)
-                            .frame(width: 40, height: 40)
+                            .frame(width: 36, height: 36)
                             .background(Circle().fill(OrbitColor.highlight))
                             .overlay { Circle().strokeBorder(Color.white.opacity(0.9), lineWidth: 1) }
                     }
@@ -41,26 +41,28 @@ struct SubscriptionsView: View {
         }
     }
 
-    /// Clay 大数字汇总：一屏一个主张
+    /// 紧凑汇总卡：月总额 + 项数一行
     private var summary: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(store.monthlyTotalText)
-                    .font(.system(size: 52, weight: .bold))
-                    .tracking(-1.6)
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(store.monthlyTotalText)
+                .font(.system(size: 28, weight: .bold))
+                .tracking(-0.8)
                     .monospacedDigit()
                     .foregroundStyle(OrbitColor.highlight)
                     .contentTransition(.numericText(value: store.monthlyTotal))
                     .animation(OrbitMotion.slide, value: store.monthlyTotal)
-                Text("/月")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(OrbitColor.muted)
-            }
-            MicroLabel(text: "\(store.subscriptions.count) Active · Monthly Total")
+            Text("/月")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(OrbitColor.muted)
+            Spacer()
+            Text("\(store.subscriptions.count) 项订阅")
+                .font(.system(size: 12))
+                .monospacedDigit()
+                .foregroundStyle(OrbitColor.muted)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 20)
-        .padding(.bottom, 18)
+        .glassCard()
+        .padding(.horizontal, 16)
+        .padding(.bottom, 10)
     }
 
     @ViewBuilder
@@ -84,9 +86,6 @@ struct SubscriptionsView: View {
                     .onDelete { offsets in
                         offsets.map { store.sorted[$0] }.forEach { store.delete($0) }
                     }
-                } header: {
-                    MicroLabel(text: "Next Renewal First")
-                        .padding(.bottom, 4)
                 } footer: {
                     Text("续费前 3 天 09:00 本地提醒（每项可开关）。数据只存在本机。")
                         .font(.system(size: 12))
@@ -105,7 +104,7 @@ struct SubscriptionsView: View {
         return Button {
             editing = subscription
         } label: {
-            HStack(spacing: 14) {
+            HStack(spacing: 12) {
                 // 周期环：距续费越近环越满，≤3 天才上强调色
                 ZStack {
                     Circle().stroke(OrbitColor.line2, lineWidth: 3.5)
@@ -119,7 +118,7 @@ struct SubscriptionsView: View {
                         .monospacedDigit()
                         .foregroundStyle(urgent ? Color.orange : OrbitColor.highlight)
                 }
-                .frame(width: 48, height: 48)
+                .frame(width: 42, height: 42)
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(subscription.name)
@@ -143,8 +142,10 @@ struct SubscriptionsView: View {
                         .font(.system(size: 17, weight: .bold))
                         .monospacedDigit()
                         .foregroundStyle(OrbitColor.highlight)
-                    MicroLabel(text: days == 0 ? "Today" : "In \(days) Days",
-                               color: urgent ? .orange : OrbitColor.dim)
+                    Text(days == 0 ? "今天续费" : "\(days) 天后")
+                        .font(.system(size: 11, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(urgent ? Color.orange : OrbitColor.dim)
                 }
             }
             .glassCard()

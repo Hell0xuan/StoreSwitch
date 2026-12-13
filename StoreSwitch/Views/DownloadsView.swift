@@ -1,48 +1,27 @@
 import SwiftUI
 
-struct DownloadsView: View {
+/// 下载区（并入商店页下半部分）：证书入口、下载列表。
+/// 作为 List 的 Section 组嵌入 StoreView，不再单独成页。
+struct DownloadsSection: View {
     @EnvironmentObject private var manager: StoreManager
     @State private var showingCertGuide = false
-    @State private var showingSubscriptions = false
-    @State private var showingClipboard = false
     @State private var rowsAppeared = false
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                PageHeader(eyebrow: "Halo / Downloads", title: "下载")
-                content
-            }
-            .background { OrbitBackground() }
-            .toolbar(.hidden, for: .navigationBar)
-            .sheet(isPresented: $showingCertGuide) { CertificateGuideView() }
-            .sheet(isPresented: $showingSubscriptions) { SubscriptionsView() }
-            .sheet(isPresented: $showingClipboard) { ClipboardView() }
-            .onAppear {
-                DispatchQueue.main.async {
-                    withAnimation(OrbitMotion.enter) { rowsAppeared = true }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var content: some View {
-        List {
+        Group {
             Section {
                 Button {
                     showingCertGuide = true
                 } label: {
-                    HStack(spacing: 14) {
+                    HStack(spacing: 10) {
                         Image(systemName: "checkmark.shield")
-                            .font(.system(size: 20, weight: .semibold))
+                            .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(OrbitColor.highlight)
-                            .frame(width: 44, height: 44)
+                            .frame(width: 34, height: 34)
                             .background(Circle().fill(OrbitColor.surface3))
-                            .overlay { Circle().strokeBorder(OrbitColor.line3, lineWidth: 1) }
-                        VStack(alignment: .leading, spacing: 3) {
+                        VStack(alignment: .leading, spacing: 1) {
                             Text("首次安装前：信任证书")
-                                .font(.system(size: 16, weight: .semibold))
+                                .font(.system(size: 14, weight: .semibold))
                                 .foregroundStyle(OrbitColor.text)
                             Text("本地 HTTPS 安装，只需一次")
                                 .font(.system(size: 12))
@@ -50,83 +29,29 @@ struct DownloadsView: View {
                         }
                         Spacer()
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 12, weight: .bold))
+                            .font(.system(size: 11, weight: .bold))
                             .foregroundStyle(OrbitColor.dim)
                     }
-                    .glassCard()
+                    .glassCard(padding: 10)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(OrbitCardButtonStyle())
                 .orbitRow()
 
-                Button {
-                    showingSubscriptions = true
-                } label: {
-                    HStack(spacing: 14) {
-                        Image(systemName: "arrow.triangle.2.circlepath")
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(OrbitColor.highlight)
-                            .frame(width: 44, height: 44)
-                            .background(Circle().fill(OrbitColor.surface3))
-                            .overlay { Circle().strokeBorder(OrbitColor.line3, lineWidth: 1) }
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("订阅提醒")
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(OrbitColor.text)
-                            Text("小功能 · 续费前 3 天提醒")
-                                .font(.system(size: 12))
-                                .foregroundStyle(OrbitColor.muted)
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(OrbitColor.dim)
-                    }
-                    .glassCard()
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(OrbitCardButtonStyle())
-                .orbitRow()
-
-                Button {
-                    showingClipboard = true
-                } label: {
-                    HStack(spacing: 14) {
-                        Image(systemName: "doc.on.clipboard")
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(OrbitColor.highlight)
-                            .frame(width: 44, height: 44)
-                            .background(Circle().fill(OrbitColor.surface3))
-                            .overlay { Circle().strokeBorder(OrbitColor.line3, lineWidth: 1) }
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("剪贴板历史")
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(OrbitColor.text)
-                            Text("小功能 · 复制过的内容都在这")
-                                .font(.system(size: 12))
-                                .foregroundStyle(OrbitColor.muted)
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(OrbitColor.dim)
-                    }
-                    .glassCard()
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(OrbitCardButtonStyle())
-                .orbitRow()
+            } header: {
+                Text("下载")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(OrbitColor.muted)
+                    .padding(.bottom, 2)
             }
 
             if manager.downloads.isEmpty {
                 Section {
-                    OrbitEmptyState(
-                        eyebrow: "Nothing Here",
-                        headline: "还没有下载",
-                        message: "去「商店」搜一个 App，点「获取」就会出现在这里。")
-                        .frame(height: 430)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
+                    Text("还没有下载。在上方搜一个 App，点「获取」就会出现在这里。")
+                        .font(.system(size: 13))
+                        .foregroundStyle(OrbitColor.muted)
+                        .glassCard()
+                        .orbitRow()
                 }
             } else {
                 Section {
@@ -141,23 +66,29 @@ struct DownloadsView: View {
                             .forEach { manager.removeDownload($0) }
                     }
                 } header: {
-                    MicroLabel(text: "History · \(manager.downloads.count)")
-                        .padding(.bottom, 4)
+                    Text("下载记录 · \(manager.downloads.count)")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(OrbitColor.muted)
+                        .padding(.bottom, 2)
                 }
             }
         }
-        .listStyle(.plain)
-        .orbitListStyle()
+        .sheet(isPresented: $showingCertGuide) { CertificateGuideView() }
+        .onAppear {
+            DispatchQueue.main.async {
+                withAnimation(OrbitMotion.enter) { rowsAppeared = true }
+            }
+        }
     }
 
     private func downloadRow(_ item: DownloadItem) -> some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 12) {
             AsyncImage(url: URL(string: item.software.artworkUrl)) { image in
                 image.resizable().scaledToFill()
             } placeholder: {
                 RoundedRectangle(cornerRadius: 13).fill(OrbitColor.surface3)
             }
-            .frame(width: 54, height: 54)
+            .frame(width: 50, height: 50)
             .clipShape(RoundedRectangle(cornerRadius: 13))
             .overlay {
                 RoundedRectangle(cornerRadius: 13)
@@ -169,7 +100,9 @@ struct DownloadsView: View {
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(OrbitColor.text)
                     .lineLimit(1)
-                MicroLabel(text: stateLabel(item.state), color: stateColor(item.state))
+                Text(stateLabel(item.state))
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(stateColor(item.state))
                 Text(stateText(item.state))
                     .font(.system(size: 12))
                     .monospacedDigit()
@@ -200,12 +133,12 @@ struct DownloadsView: View {
 
     private func stateLabel(_ state: DownloadState) -> String {
         switch state {
-        case .preparing: return "Preparing"
-        case .downloading: return "Downloading"
-        case .injecting: return "Processing"
-        case .readyToInstall: return "Ready"
-        case .installing: return "Installing"
-        case .failed: return "Failed"
+        case .preparing: return "准备中"
+        case .downloading: return "下载中"
+        case .injecting: return "处理中"
+        case .readyToInstall: return "可安装"
+        case .installing: return "安装中"
+        case .failed: return "失败"
         }
     }
 
@@ -254,8 +187,10 @@ struct CertificateGuideView: View {
                         step(3, "设置 → 通用 → 关于本机 → 证书信任设置，打开该 CA 的完全信任")
                         step(4, "回到光环，点「获取」即可直接安装")
                     } header: {
-                        MicroLabel(text: "Steps")
-                            .padding(.bottom, 4)
+                        Text("步骤")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(OrbitColor.muted)
+                            .padding(.bottom, 2)
                     }
                     Section {
                         Button {
