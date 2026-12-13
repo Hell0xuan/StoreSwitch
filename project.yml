@@ -29,8 +29,7 @@ targets:
         excludes:
           - "Resources/**"
     resources:
-      - path: StoreSwitch/Resources/Certificates
-        type: folder
+      - path: StoreSwitch/Assets.xcassets
     dependencies:
       - package: ApplePackage
         product: ApplePackage
