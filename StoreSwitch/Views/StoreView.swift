@@ -144,7 +144,7 @@ struct StoreView: View {
         }
         .listStyle(.plain)
         .orbitListStyle()
-        .contentMargins(.bottom, 96, for: .scrollContent)
+        .contentMargins(.bottom, 16, for: .scrollContent)
         .onScrollGeometryChange(for: Bool.self) { geometry in
             geometry.contentOffset.y > 24
         } action: { _, newValue in

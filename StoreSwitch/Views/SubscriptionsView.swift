@@ -87,7 +87,7 @@ struct SubscriptionsView: View {
             }
             .listStyle(.plain)
             .orbitListStyle()
-            .contentMargins(.bottom, 96, for: .scrollContent)
+            .contentMargins(.bottom, 16, for: .scrollContent)
             .animation(OrbitMotion.slide, value: store.sorted.map(\.id))
         }
     }
