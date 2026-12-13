@@ -15,6 +15,10 @@ final class ClipboardStore: ObservableObject {
     @Published private(set) var items: [ClipItem] = []
     private let key = "halo.clipboard.v1"
     private var lastChangeCount = -1
+    /// 与键盘扩展共享（App Group）；无权限时退回标准存储
+    static var sharedDefaults: UserDefaults {
+        UserDefaults(suiteName: "group.com.storeswitch.app") ?? .standard
+    }
 
     init() { load() }
 
@@ -74,7 +78,7 @@ final class ClipboardStore: ObservableObject {
     }
 
     private func load() {
-        guard let data = UserDefaults.standard.data(forKey: key),
+        guard let data = Self.sharedDefaults.data(forKey: key),
               let decoded = try? JSONDecoder().decode([ClipItem].self, from: data)
         else { return }
         items = decoded
@@ -83,7 +87,7 @@ final class ClipboardStore: ObservableObject {
 
     private func save() {
         if let data = try? JSONEncoder().encode(items) {
-            UserDefaults.standard.set(data, forKey: key)
+            Self.sharedDefaults.set(data, forKey: key)
         }
     }
 }
