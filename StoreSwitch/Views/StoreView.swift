@@ -9,6 +9,7 @@ struct StoreView: View {
     @State private var term = ""
     @State private var results: [Software] = []
     @State private var searching = false
+    @State private var copiedEmail: String? = nil
     @State private var errorText: String?
     @State private var searchedTerm = ""
     @State private var rowsAppeared = false
@@ -563,38 +564,26 @@ struct StoreView: View {
                                color: OrbitColor.primary, filled: true)
                 }
             }
-            HStack(spacing: OrbitSpace.sm) {
-                // 主动作：切系统账号（原生下载配套）
-                Button {
-                    UIPasteboard.general.string = account.email
-                    if let url = URL(string: "itms-apps://apps.apple.com/account") {
-                        UIApplication.shared.open(url)
-                    }
-                } label: {
-                    Text("切系统账号")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(Color.white)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 40)
-                        .background(Capsule().fill(OrbitColor.primary))
+            Button {
+                UIPasteboard.general.string = "\(account.email)\n\(account.password)"
+                withAnimation(OrbitMotion.slide) { copiedEmail = account.email }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+                    if copiedEmail == account.email { copiedEmail = nil }
                 }
-                .buttonStyle(OrbitCardButtonStyle())
-
-                Button {
-                    withAnimation(OrbitMotion.slide) { manager.switchTo(account) }
-                    if !searchedTerm.isEmpty { runSearch() }
-                } label: {
-                    Text(isCurrent ? "正在逛" : "逛此地区")
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: copiedEmail == account.email ? "checkmark" : "doc.on.doc")
                         .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(OrbitColor.primary)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 40)
-                        .background(Capsule().fill(OrbitColor.surface1))
-                        .overlay { Capsule().strokeBorder(OrbitColor.line2, lineWidth: 1) }
+                    Text(copiedEmail == account.email ? "已复制" : "复制账号密码")
+                        .font(.system(size: 13, weight: .bold))
                 }
-                .buttonStyle(OrbitCardButtonStyle())
-                .disabled(isCurrent)
+                .foregroundStyle(Color.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 40)
+                .background(Capsule().fill(
+                    copiedEmail == account.email ? OrbitColor.success : OrbitColor.primary))
             }
+            .buttonStyle(OrbitCardButtonStyle())
         }
         .padding(OrbitSpace.lg)
         .frame(width: 248, height: 132, alignment: .leading)
