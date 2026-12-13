@@ -2,6 +2,7 @@ import CoreImage
 import CoreImage.CIFilterBuiltins
 import Darwin
 import Foundation
+import SwiftUI
 import Network
 import UIKit
 
