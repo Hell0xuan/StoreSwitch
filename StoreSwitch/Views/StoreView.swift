@@ -91,7 +91,7 @@ struct StoreView: View {
                     .shadow(color: OrbitColor.primary.opacity(0.28), radius: 10, y: 4)
             }
             .buttonStyle(OrbitCardButtonStyle())
-            .disabled(term.trimmingCharacters(in: .whitespaces).isEmpty || searching)
+            .disabled(searching)
             .opacity(term.trimmingCharacters(in: .whitespaces).isEmpty ? 0.45 : 1)
         }
         .padding(.horizontal, OrbitSpace.lg)
@@ -618,9 +618,20 @@ struct StoreView: View {
         searching = true
         errorText = nil
         rowsAppeared = false
+        let country = (manager.currentAccount?.countryCode ?? "US").lowercased()
         Task {
             do {
-                let found = try await manager.search(term: query)
+                // 公开搜索接口，按当前地区，不依赖登录会话
+                var comps = URLComponents(string: "https://itunes.apple.com/search")!
+                comps.queryItems = [
+                    URLQueryItem(name: "term", value: query),
+                    URLQueryItem(name: "country", value: country),
+                    URLQueryItem(name: "media", value: "software"),
+                    URLQueryItem(name: "limit", value: "30")
+                ]
+                let (data, _) = try await URLSession.shared.data(from: comps.url!)
+                struct SearchResponse: Decodable { let results: [Software] }
+                let found = try JSONDecoder().decode(SearchResponse.self, from: data).results
                 results = found
                 DispatchQueue.main.async {
                     withAnimation(OrbitMotion.enter) { rowsAppeared = true }
@@ -629,7 +640,7 @@ struct StoreView: View {
                     errorText = "在\(manager.currentAccount?.regionDisplayName ?? "当前")商店没搜到「\(query)」"
                 }
             } catch {
-                errorText = manager.chineseMessage(for: error)
+                errorText = "搜索失败，检查网络后重试"
             }
             searching = false
         }
