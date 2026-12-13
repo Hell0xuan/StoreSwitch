@@ -200,6 +200,8 @@ struct CircleActionButton: View {
 struct OrbitHero: View {
     var size: CGFloat = 76
     @State private var appeared = false
+    @State private var breathing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var ringGradient: AngularGradient {
         AngularGradient(
@@ -241,9 +243,17 @@ struct OrbitHero: View {
                 .offset(x: -size * 0.58, y: size * 0.30)
         }
         .frame(width: size * 1.55, height: size * 1.40)
-        .scaleEffect(appeared ? 1 : 0.88)
+        .scaleEffect(appeared ? (breathing ? 1.035 : 1) : 0.88)
         .opacity(appeared ? 1 : 0)
-        .onAppear { withAnimation(OrbitMotion.enter) { appeared = true } }
+        .onAppear {
+            withAnimation(OrbitMotion.enter) { appeared = true }
+            // 空状态光环呼吸：静止时极慢缩放，reduced-motion 时停
+            if !reduceMotion {
+                withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) {
+                    breathing = true
+                }
+            }
+        }
         .accessibilityHidden(true)
     }
 }
@@ -348,6 +358,7 @@ struct CountRing: View {
 
 struct OrbitButtonStyle: ButtonStyle {
     var prominent = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -365,16 +376,18 @@ struct OrbitButtonStyle: ButtonStyle {
             }
             .shadow(color: prominent ? OrbitColor.primary.opacity(0.28) : .clear,
                     radius: 10, y: 4)
-            .scaleEffect(configuration.isPressed ? 1.04 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 1.04 : 1)
             .opacity(configuration.isPressed ? 0.88 : 1)
             .animation(OrbitMotion.press, value: configuration.isPressed)
     }
 }
 
 struct OrbitCardButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 1.015 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 1.02 : 1)
             .opacity(configuration.isPressed ? 0.92 : 1)
             .animation(OrbitMotion.press, value: configuration.isPressed)
     }
@@ -386,6 +399,8 @@ struct HaloSearchField: View {
     let placeholder: String
     @Binding var text: String
     var onSubmit: (() -> Void)? = nil
+    @FocusState private var focused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: OrbitSpace.sm) {
@@ -396,6 +411,7 @@ struct HaloSearchField: View {
                 .font(.system(size: 16))
                 .foregroundStyle(OrbitColor.text)
                 .submitLabel(.search)
+                .focused($focused)
                 .onSubmit { onSubmit?() }
                 .autocorrectionDisabled()
             if !text.isEmpty {
@@ -412,8 +428,16 @@ struct HaloSearchField: View {
         .padding(.horizontal, 14)
         .frame(height: 48)
         .background(Capsule().fill(OrbitColor.surface1))
-        .overlay { Capsule().strokeBorder(OrbitColor.line2, lineWidth: 1) }
-        .shadow(color: OrbitColor.primary.opacity(0.06), radius: 10, y: 3)
+        .overlay {
+            Capsule().strokeBorder(
+                focused ? OrbitColor.primary.opacity(0.65) : OrbitColor.line2,
+                lineWidth: focused ? 1.5 : 1)
+        }
+        .shadow(color: OrbitColor.primary.opacity(focused ? 0.16 : 0.06),
+                radius: focused ? 16 : 10, y: 3)
+        // 聚焦膨胀 swell，失焦熔回
+        .scaleEffect(focused && !reduceMotion ? 1.015 : 1)
+        .animation(OrbitMotion.press, value: focused)
         .animation(OrbitMotion.slide, value: text.isEmpty)
     }
 }
@@ -452,12 +476,105 @@ extension View {
             .shadow(color: OrbitColor.primary.opacity(0.14), radius: 14, y: 5)
     }
 
+    /// Blur Fade 错峰入场（Magic UI）：上移 + 模糊消退 + 弹簧落位
     func staggerIn(index: Int, appeared: Bool) -> some View {
+        modifier(BlurFadeIn(index: index, appeared: appeared))
+    }
+
+    /// 横滑滚动边缘渐隐：两端内容熔进背景
+    func horizontalEdgeFade() -> some View {
+        mask {
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0),
+                    .init(color: .black, location: 0.035),
+                    .init(color: .black, location: 0.965),
+                    .init(color: .clear, location: 1)
+                ],
+                startPoint: .leading, endPoint: .trailing)
+        }
+    }
+
+    /// Sheet 生长感：detents + 拖动指示 + 大圆角，关闭快于打开由系统弹簧承担
+    func haloSheet() -> some View {
         self
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .presentationCornerRadius(28)
+    }
+}
+
+private struct BlurFadeIn: ViewModifier {
+    let index: Int
+    let appeared: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
             .opacity(appeared ? 1 : 0)
-            .offset(y: appeared ? 0 : 12)
-            .animation(OrbitMotion.enter.delay(Double(min(index, 10)) * 0.045),
-                       value: appeared)
+            .offset(y: appeared || reduceMotion ? 0 : 14)
+            .blur(radius: appeared || reduceMotion ? 0 : 6)
+            .animation(
+                reduceMotion
+                    ? .easeOut(duration: 0.15)
+                    : OrbitMotion.enter.delay(Double(min(index, 10)) * 0.045),
+                value: appeared)
+    }
+}
+
+/// 加载骨架行：灰阶占位 + 微光扫过，reduced-motion 时静态
+struct SkeletonRow: View {
+    @State private var phase = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: OrbitSpace.md) {
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .fill(OrbitColor.surface3)
+                .frame(width: 56, height: 56)
+            VStack(alignment: .leading, spacing: 8) {
+                Capsule().fill(OrbitColor.surface3).frame(width: 150, height: 13)
+                Capsule().fill(OrbitColor.surface2).frame(width: 90, height: 11)
+            }
+            Spacer()
+            Capsule().fill(OrbitColor.surface3).frame(width: 64, height: 32)
+        }
+        .padding(12)
+        .opacity(phase ? 0.55 : 1)
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
+                phase = true
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// 顶栏玻璃：内容滚动后渐显毛玻璃 + 发丝线
+struct GlassHeaderBackground: ViewModifier {
+    let scrolled: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                Rectangle()
+                    .fill(.ultraThinMaterial)
+                    .opacity(scrolled ? 1 : 0)
+                    .overlay(alignment: .bottom) {
+                        Rectangle().fill(OrbitColor.line)
+                            .frame(height: 1)
+                            .opacity(scrolled ? 1 : 0)
+                    }
+                    .ignoresSafeArea(edges: .top)
+            }
+            .animation(OrbitMotion.exit, value: scrolled)
+    }
+}
+
+extension View {
+    func glassHeader(scrolled: Bool) -> some View {
+        modifier(GlassHeaderBackground(scrolled: scrolled))
     }
 
     func orbitListStyle() -> some View {
