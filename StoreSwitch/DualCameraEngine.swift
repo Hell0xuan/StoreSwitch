@@ -301,7 +301,6 @@ final class DualCameraEngine: NSObject, ObservableObject {
     private func configureVideoOutput(_ output: AVCaptureVideoDataOutput,
                                       port: AVCaptureInput.Port,
                                       mirrored: Bool) {
-        output.alwaysDiscardsVideoFrames = true
         output.videoSettings = [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
         ]
