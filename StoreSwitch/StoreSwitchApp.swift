@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// 光环 Halo —— 多功能工作站：商店（账号切换+逛榜单+原生下载）/ 剪贴板 / 订阅。
+// 光环 Halo —— 多功能工作站：账号 / 剪贴板 / 订阅。
 // 内部工程名 StoreSwitch，bundle id com.storeswitch.app。
 
 @main
@@ -12,20 +12,12 @@ struct StoreSwitchApp: App {
     @State private var selectedTab = 0
     @AppStorage("halo.keyboardGuideShown") private var keyboardGuideShown = false
     @State private var showingKeyboardGuide = false
-    @Namespace private var tabLens
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private let tabs: [(title: String, icon: String)] = [
-        ("商店", "bag"),
-        ("剪贴板", "doc.on.clipboard"),
-        ("订阅", "calendar.badge.clock")
-    ]
 
     var body: some Scene {
         WindowGroup {
             TabView(selection: $selectedTab) {
                 StoreView()
-                    .tabItem { Label("商店", systemImage: "bag") }
+                    .tabItem { Label("账号", systemImage: "person.crop.circle") }
                     .tag(0)
                 ClipboardView()
                     .tabItem { Label("剪贴板", systemImage: "doc.on.clipboard") }
@@ -41,7 +33,6 @@ struct StoreSwitchApp: App {
                 }
             }
             .onChange(of: scenePhase) { _, phase in
-                // 回到前台自动收录剪贴板（设置里允许粘贴后不弹提示）
                 if phase == .active { clipboard.syncFromPasteboard() }
             }
             .onAppear {
@@ -54,6 +45,7 @@ struct StoreSwitchApp: App {
             }
             .tint(OrbitColor.highlight)
             .environmentObject(manager)
+            .environmentObject(clipboard)
             .preferredColorScheme(.light)
         }
     }

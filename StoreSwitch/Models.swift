@@ -29,20 +29,3 @@ extension Account {
     }
 }
 
-enum DownloadState: Equatable {
-    case preparing(String)      // 获取许可 / 请求下载等阶段文案
-    case downloading(Double)    // 0...1
-    case injecting              // 注入 sinf
-    case readyToInstall
-    case installing(String)
-    case failed(String)
-}
-
-struct DownloadItem: Identifiable {
-    let id = UUID()
-    let software: Software
-    let accountEmail: String
-    var state: DownloadState = .preparing("准备中")
-    var fileURL: URL?
-    var createdAt = Date()
-}
