@@ -67,34 +67,34 @@ final class DualCameraEngine: NSObject, ObservableObject {
 
     private let sessionQueue = DispatchQueue(label: "com.storeswitch.dualcam.session")
     private let dataOutputQueue = DispatchQueue(label: "com.storeswitch.dualcam.output", qos: .userInitiated)
-    private let renderConfig = DualRenderConfig()
+    private nonisolated(unsafe) let renderConfig = DualRenderConfig()
 
     private var isConfigured = false
     private var backDeviceInput: AVCaptureDeviceInput?
     private var frontDeviceInput: AVCaptureDeviceInput?
-    private let backVideoOutput = AVCaptureVideoDataOutput()
-    private let frontVideoOutput = AVCaptureVideoDataOutput()
-    private let audioOutput = AVCaptureAudioDataOutput()
+    private nonisolated(unsafe) let backVideoOutput = AVCaptureVideoDataOutput()
+    private nonisolated(unsafe) let frontVideoOutput = AVCaptureVideoDataOutput()
+    private nonisolated(unsafe) let audioOutput = AVCaptureAudioDataOutput()
     private var recordTimer: Timer?
 
     // 录制与 GPU 合成状态（仅在 dataOutputQueue 上读写）
-    private let ciContext: CIContext = {
+    private nonisolated(unsafe) let ciContext: CIContext = {
         if let device = MTLCreateSystemDefaultDevice() {
             return CIContext(mtlDevice: device, options: [.useSoftwareRenderer: false])
         }
         return CIContext()
     }()
-    private let outputSize = CGSize(width: 1080, height: 1920)
-    private var latestBackBuffer: CVPixelBuffer?
-    private var latestFrontBuffer: CVPixelBuffer?
-    private var recordingActive = false
-    private var assetWriter: AVAssetWriter?
-    private var videoWriterInput: AVAssetWriterInput?
-    private var audioWriterInput: AVAssetWriterInput?
-    private var pixelBufferAdaptor: AVAssetWriterInputPixelBufferAdaptor?
-    private var writerSessionStarted = false
-    private var lastWrittenPTS: CMTime = .invalid
-    private var activeRecordingURL: URL?
+    private nonisolated(unsafe) let outputSize = CGSize(width: 1080, height: 1920)
+    private nonisolated(unsafe) var latestBackBuffer: CVPixelBuffer?
+    private nonisolated(unsafe) var latestFrontBuffer: CVPixelBuffer?
+    private nonisolated(unsafe) var recordingActive = false
+    private nonisolated(unsafe) var assetWriter: AVAssetWriter?
+    private nonisolated(unsafe) var videoWriterInput: AVAssetWriterInput?
+    private nonisolated(unsafe) var audioWriterInput: AVAssetWriterInput?
+    private nonisolated(unsafe) var pixelBufferAdaptor: AVAssetWriterInputPixelBufferAdaptor?
+    private nonisolated(unsafe) var writerSessionStarted = false
+    private nonisolated(unsafe) var lastWrittenPTS: CMTime = .invalid
+    private nonisolated(unsafe) var activeRecordingURL: URL?
 
     var primaryPort: AVCaptureInput.Port? { backIsPrimary ? backPort : frontPort }
     var secondaryPort: AVCaptureInput.Port? { backIsPrimary ? frontPort : backPort }
