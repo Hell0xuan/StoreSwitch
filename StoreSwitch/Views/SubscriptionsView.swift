@@ -9,17 +9,9 @@ struct SubscriptionsView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                PageHeader(eyebrow: "Halo / Subscriptions", title: "订阅") {
-                    Button { showingAdd = true } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(OrbitColor.background)
-                            .frame(width: 36, height: 36)
-                            .background(Circle().fill(OrbitColor.highlight))
-                            .overlay { Circle().strokeBorder(Color.white.opacity(0.9), lineWidth: 1) }
-                    }
-                    .buttonStyle(OrbitCardButtonStyle())
-                    .accessibilityLabel("添加订阅")
+                PageHeader(eyebrow: "Halo / Cycle", title: "订阅") {
+                    CircleActionButton(systemImage: "plus", prominent: true,
+                                       label: "添加订阅") { showingAdd = true }
                 }
                 summary
                 content
@@ -45,10 +37,10 @@ struct SubscriptionsView: View {
     private var summary: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(store.monthlyTotalText)
-                .font(.system(size: 28, weight: .bold))
+                .font(OrbitType.display)
                 .tracking(-0.8)
                     .monospacedDigit()
-                    .foregroundStyle(OrbitColor.highlight)
+                    .foregroundStyle(OrbitColor.primary)
                     .contentTransition(.numericText(value: store.monthlyTotal))
                     .animation(OrbitMotion.slide, value: store.monthlyTotal)
             Text("/月")
@@ -110,13 +102,13 @@ struct SubscriptionsView: View {
                     Circle().stroke(OrbitColor.line2, lineWidth: 3.5)
                     Circle()
                         .trim(from: 0, to: cycleFraction(subscription, days: days))
-                        .stroke(urgent ? Color.orange : OrbitColor.highlight,
+                        .stroke(urgent ? OrbitColor.warning : OrbitColor.primary,
                                 style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                     Text("\(days)")
                         .font(.system(size: 15, weight: .bold))
                         .monospacedDigit()
-                        .foregroundStyle(urgent ? Color.orange : OrbitColor.highlight)
+                        .foregroundStyle(urgent ? OrbitColor.warning : OrbitColor.primary)
                 }
                 .frame(width: 42, height: 42)
 
@@ -141,11 +133,11 @@ struct SubscriptionsView: View {
                     Text(subscription.amountText)
                         .font(.system(size: 17, weight: .bold))
                         .monospacedDigit()
-                        .foregroundStyle(OrbitColor.highlight)
+                        .foregroundStyle(OrbitColor.primary)
                     Text(days == 0 ? "今天续费" : "\(days) 天后")
                         .font(.system(size: 11, weight: .semibold))
                         .monospacedDigit()
-                        .foregroundStyle(urgent ? Color.orange : OrbitColor.dim)
+                        .foregroundStyle(urgent ? OrbitColor.warning : OrbitColor.dim)
                 }
             }
             .glassCard()
@@ -231,7 +223,7 @@ struct SubscriptionEditView: View {
                     }
                     Section {
                         Toggle("续费前 3 天 09:00 提醒", isOn: $reminderEnabled)
-                            .tint(OrbitColor.highlight)
+                            .tint(OrbitColor.primary)
                     } footer: {
                         Text("本地通知，不联网。改动后提醒自动同步。")
                             .foregroundStyle(OrbitColor.dim)

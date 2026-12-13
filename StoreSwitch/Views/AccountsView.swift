@@ -40,7 +40,7 @@ struct LoginView: View {
                     }
                     if let errorText {
                         Section {
-                            Text(errorText).font(.footnote).foregroundStyle(.red)
+                            Text(errorText).font(.footnote).foregroundStyle(OrbitColor.danger)
                         }
                     }
                     Section {
@@ -50,7 +50,7 @@ struct LoginView: View {
                             HStack {
                                 Spacer()
                                 if working {
-                                    ProgressView().tint(OrbitColor.highlight)
+                                    ProgressView().tint(OrbitColor.primary)
                                 } else {
                                     Text(needsCode ? "验证并登录" : "登录")
                                         .font(.system(size: 16, weight: .semibold))

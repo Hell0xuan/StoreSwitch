@@ -21,29 +21,18 @@ struct ClipboardView: View {
                         Button { store.clearUnpinned() } label: {
                             Image(systemName: "trash")
                                 .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(OrbitColor.highlight)
-                                .frame(width: 36, height: 36)
-                                .background(Circle().fill(OrbitColor.surface3))
+                                .foregroundStyle(OrbitColor.primary)
+                                .frame(width: 40, height: 40)
+                                .background(Circle().fill(OrbitColor.primarySoft))
                                 .overlay { Circle().strokeBorder(OrbitColor.line3, lineWidth: 1) }
                         }
                         .buttonStyle(OrbitCardButtonStyle())
                         .accessibilityLabel("清空未置顶")
                     }
                 }
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(OrbitColor.dim)
-                    TextField("搜索剪贴板历史", text: $query)
-                        .font(.system(size: 16))
-                        .autocorrectionDisabled()
-                }
-                .padding(.horizontal, 14)
-                .frame(height: 46)
-                .background(Capsule().fill(OrbitColor.surface3))
-                .overlay { Capsule().strokeBorder(OrbitColor.line3, lineWidth: 1) }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 10)
+                HaloSearchField(placeholder: "搜索剪贴板历史", text: $query)
+                    .padding(.horizontal, OrbitSpace.lg)
+                    .padding(.bottom, OrbitSpace.md)
                 content
             }
             .background { OrbitBackground() }
@@ -85,7 +74,7 @@ struct ClipboardView: View {
                                     Label(item.pinned ? "取消置顶" : "置顶",
                                           systemImage: item.pinned ? "pin.slash" : "pin")
                                 }
-                                .tint(OrbitColor.highlight)
+                                .tint(OrbitColor.primary)
                             }
                     }
                 }
@@ -112,9 +101,7 @@ struct ClipboardView: View {
                         .multilineTextAlignment(.leading)
                     HStack(spacing: 8) {
                         if item.pinned {
-                            Text("已置顶")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(OrbitColor.muted)
+                            StatusPill(text: "已置顶", systemImage: "pin.fill")
                         }
                         Text(item.date.formatted(date: .abbreviated, time: .shortened))
                             .font(.system(size: 11))
@@ -128,7 +115,7 @@ struct ClipboardView: View {
                 Spacer(minLength: 8)
                 Image(systemName: copiedID == item.id ? "checkmark.circle.fill" : "doc.on.doc")
                     .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(copiedID == item.id ? Color.green : OrbitColor.dim)
+                    .foregroundStyle(copiedID == item.id ? OrbitColor.success : OrbitColor.dim)
                     .animation(OrbitMotion.press, value: copiedID)
             }
             .contentShape(Rectangle())
